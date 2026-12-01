@@ -1,5 +1,6 @@
 
 import type { Product } from "../data/products";
+import { formatPrice } from "../utils/format";
 
 export type CartItem = {
   product: Product;
@@ -10,6 +11,7 @@ type Props = {
   items: CartItem[];
   onUpdateQuantity: (id: number, quantity: number) => void;
   onRemove: (id: number) => void;
+  onClear: () => void;
   onContinueShopping: () => void;
 };
 
@@ -17,6 +19,7 @@ export default function Cart({
   items,
   onUpdateQuantity,
   onRemove,
+  onClear,
   onContinueShopping,
 }: Props) {
   const totalPrice = items.reduce(
@@ -24,10 +27,21 @@ export default function Cart({
       total + item.product.price * item.quantity,
     0
   );
+  const totalQuantity = items.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
 
   return (
     <main className="container cart-page">
-      <h2 className="section-title">Giỏ hàng của bạn</h2>
+      <div className="cart-heading">
+        <h2 className="section-title">Giỏ hàng của bạn</h2>
+        {items.length > 0 && (
+          <button className="cart-clear-btn" type="button" onClick={onClear}>
+            Xóa toàn bộ giỏ hàng
+          </button>
+        )}
+      </div>
 
       {items.length === 0 ? (
         <div className="cart-empty">
@@ -52,11 +66,14 @@ export default function Cart({
                   <h3>{item.product.name}</h3>
 
                   <p className="product-price">
-                    {item.product.price.toLocaleString("vi-VN")} đ
+                    {formatPrice(item.product.price)}
                   </p>
 
                   <div className="quantity-control">
                     <button
+                      type="button"
+                      aria-label={`Giảm số lượng ${item.product.name}`}
+                      disabled={item.quantity <= 1}
                       onClick={() =>
                         onUpdateQuantity(
                           item.product.id,
@@ -70,6 +87,8 @@ export default function Cart({
                     <span>{item.quantity}</span>
 
                     <button
+                      type="button"
+                      aria-label={`Tăng số lượng ${item.product.name}`}
                       disabled={item.quantity >= item.product.stock}
                       onClick={() =>
                         onUpdateQuantity(
@@ -85,11 +104,12 @@ export default function Cart({
 
                 <div className="cart-item-action">
                   <strong>
-                    {(item.product.price * item.quantity).toLocaleString("vi-VN")} đ
+                    {formatPrice(item.product.price * item.quantity)}
                   </strong>
 
                   <button
                     className="remove-btn"
+                    type="button"
                     onClick={() => onRemove(item.product.id)}
                   >
                     Xóa
@@ -100,13 +120,19 @@ export default function Cart({
           </div>
 
           <div className="cart-summary">
-            <h3>Tổng thanh toán</h3>
+            <h3>Tóm tắt đơn hàng</h3>
 
-            <p className="total-price">
-              {totalPrice.toLocaleString("vi-VN")} đ
-            </p>
+            <div className="cart-summary-row">
+              <span>Tổng số lượng sản phẩm</span>
+              <strong>{totalQuantity}</strong>
+            </div>
 
-            <button className="btn">
+            <div className="cart-summary-row cart-summary-total">
+              <span>Tổng tiền giỏ hàng</span>
+              <strong className="total-price">{formatPrice(totalPrice)}</strong>
+            </div>
+
+            <button className="btn" type="button">
               Tiến hành mua hàng
             </button>
           </div>

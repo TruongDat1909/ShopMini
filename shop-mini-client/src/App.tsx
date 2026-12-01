@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Header from "./components/Header";
 import Banner from "./components/Banner";
@@ -29,6 +29,81 @@ const PRICE_RANGE_FILTERS: Record<
   "200000-500000": { minPrice: 200000, maxPrice: 500000 },
   "over-500000": { minPrice: 500001 },
 };
+
+const CART_STORAGE_KEY = "shopmini-cart";
+
+type StoredCartItem = {
+  productId: number;
+  quantity: number;
+};
+
+function isStoredCartItem(value: unknown): value is StoredCartItem {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "productId" in value &&
+    typeof value.productId === "number" &&
+    "quantity" in value &&
+    typeof value.quantity === "number"
+  );
+}
+
+function loadCartItems(): CartItem[] {
+  try {
+    const storedValue = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (storedValue === null) {
+      return [];
+    }
+
+    const parsedValue: unknown = JSON.parse(storedValue);
+    if (!Array.isArray(parsedValue)) {
+      console.warn("Bỏ qua giỏ hàng đã lưu vì dữ liệu không phải danh sách.");
+      return [];
+    }
+
+    const itemsByProductId = new Map<number, CartItem>();
+    for (const entry of parsedValue) {
+      if (!isStoredCartItem(entry)) {
+        console.warn("Bỏ qua sản phẩm có dữ liệu giỏ hàng không hợp lệ.");
+        continue;
+      }
+
+      const product = products.find((item) => item.id === entry.productId);
+      if (
+        !product ||
+        !Number.isInteger(entry.quantity) ||
+        entry.quantity < 1 ||
+        entry.quantity > product.stock
+      ) {
+        console.warn("Bỏ qua sản phẩm giỏ hàng không hợp lệ hoặc vượt tồn kho.");
+        continue;
+      }
+
+      const existingItem = itemsByProductId.get(product.id);
+      if (existingItem) {
+        if (existingItem.quantity + entry.quantity > product.stock) {
+          console.warn("Bỏ qua số lượng trùng vượt quá tồn kho.");
+          continue;
+        }
+
+        itemsByProductId.set(product.id, {
+          product,
+          quantity: existingItem.quantity + entry.quantity,
+        });
+      } else {
+        itemsByProductId.set(product.id, {
+          product,
+          quantity: entry.quantity,
+        });
+      }
+    }
+
+    return [...itemsByProductId.values()];
+  } catch (error) {
+    console.error("Không thể đọc giỏ hàng đã lưu.", error);
+    return [];
+  }
+}
 
 function StatePracticeExample() {
   // useState lưu giá trị thay đổi; setter cập nhật state và khiến React render lại.
@@ -103,13 +178,29 @@ function StatePracticeExample() {
 }
 
 function App() {
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartItems, setCartItems] = useState<CartItem[]>(loadCartItems);
   const [showCart, setShowCart] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("Tất cả");
   const [searchKeyword, setSearchKeyword] = useState("");
   const [priceRange, setPriceRange] = useState<PriceRange>("all");
   const [sortOrder, setSortOrder] = useState<SortOrder | "default">("default");
+
+  useEffect(() => {
+    const storedItems = cartItems.map(({ product, quantity }) => ({
+      productId: product.id,
+      quantity,
+    }));
+
+    try {
+      window.localStorage.setItem(
+        CART_STORAGE_KEY,
+        JSON.stringify(storedItems),
+      );
+    } catch (error) {
+      console.error("Không thể lưu giỏ hàng.", error);
+    }
+  }, [cartItems]);
 
   // Thêm sản phẩm vào giỏ hàng
   const addToCart = (product: Product, quantity = 1) => {
@@ -120,6 +211,7 @@ function App() {
       const currentQuantity = existingItem?.quantity ?? 0;
 
       if (
+        !Number.isInteger(quantity) ||
         quantity < 1 ||
         quantity > product.stock - currentQuantity
       ) {
@@ -140,10 +232,7 @@ function App() {
 
   // Cập nhật số lượng sản phẩm
   const updateQuantity = (id: number, quantity: number) => {
-    if (quantity <= 0) {
-      setCartItems((items) =>
-        items.filter((item) => item.product.id !== id)
-      );
+    if (!Number.isInteger(quantity) || quantity < 1) {
       return;
     }
 
@@ -157,6 +246,10 @@ function App() {
           : item
       )
     );
+  };
+
+  const clearCart = () => {
+    setCartItems([]);
   };
 
   // Xóa sản phẩm khỏi giỏ hàng
@@ -210,6 +303,7 @@ function App() {
           items={cartItems}
           onUpdateQuantity={updateQuantity}
           onRemove={removeFromCart}
+          onClear={clearCart}
           onContinueShopping={() => setShowCart(false)}
         />
       ) : selectedProduct ? (
