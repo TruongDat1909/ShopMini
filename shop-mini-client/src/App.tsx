@@ -4,6 +4,7 @@ import { useState } from "react";
 import Header from "./components/Header";
 import Banner from "./components/Banner";
 import CategoryList from "./components/CategoryList";
+import ProductDetail from "./components/ProductDetail";
 import ProductList from "./components/ProductList";
 import Footer from "./components/Footer";
 import Cart from "./components/Cart";
@@ -13,8 +14,21 @@ import type { Product } from "./data/products";
 
 import { products } from "./data/products";
 import { filterProducts } from "./utils/product";
+import type { SortOrder } from "./utils/product";
 
 import "./App.css";
+
+type PriceRange = "all" | "under-200000" | "200000-500000" | "over-500000";
+
+const PRICE_RANGE_FILTERS: Record<
+  PriceRange,
+  { minPrice?: number; maxPrice?: number }
+> = {
+  all: {},
+  "under-200000": { maxPrice: 199999 },
+  "200000-500000": { minPrice: 200000, maxPrice: 500000 },
+  "over-500000": { minPrice: 500001 },
+};
 
 function StatePracticeExample() {
   // useState lưu giá trị thay đổi; setter cập nhật state và khiến React render lại.
@@ -91,31 +105,36 @@ function StatePracticeExample() {
 function App() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [showCart, setShowCart] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState("Tất cả");
+  const [searchKeyword, setSearchKeyword] = useState("");
+  const [priceRange, setPriceRange] = useState<PriceRange>("all");
+  const [sortOrder, setSortOrder] = useState<SortOrder | "default">("default");
 
   // Thêm sản phẩm vào giỏ hàng
-  const addToCart = (product: Product) => {
+  const addToCart = (product: Product, quantity = 1) => {
     setCartItems((currentItems) => {
       const existingItem = currentItems.find(
         (item) => item.product.id === product.id
       );
+      const currentQuantity = existingItem?.quantity ?? 0;
+
+      if (
+        quantity < 1 ||
+        quantity > product.stock - currentQuantity
+      ) {
+        return currentItems;
+      }
 
       if (existingItem) {
-        if (existingItem.quantity >= product.stock) {
-          return currentItems;
-        }
-
         return currentItems.map((item) =>
           item.product.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
+            ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
 
-      if (product.stock <= 0) {
-        return currentItems;
-      }
-
-      return [...currentItems, { product, quantity: 1 }];
+      return [...currentItems, { product, quantity }];
     });
   };
 
@@ -161,13 +180,29 @@ function App() {
   const lowStockProducts = products.filter(
     (product) => 1 <= product.stock && product.stock <= 5,
   );
+  const featuredProducts = filterProducts(products, {
+    keyword: searchKeyword,
+    category: selectedCategory === "Tất cả" ? undefined : selectedCategory,
+    ...PRICE_RANGE_FILTERS[priceRange],
+    sort: sortOrder === "default" ? undefined : sortOrder,
+  });
+  const selectedProductCartQuantity = selectedProduct
+    ? cartItems.find((item) => item.product.id === selectedProduct.id)
+        ?.quantity ?? 0
+    : 0;
+  const availableQuantityToAdd = selectedProduct
+    ? Math.max(0, selectedProduct.stock - selectedProductCartQuantity)
+    : 0;
 
   return (
     <>
       <Header
         cartCount={cartCount}
         onCartClick={() => setShowCart(true)}
-        onHomeClick={() => setShowCart(false)}
+        onHomeClick={() => {
+          setShowCart(false);
+          setSelectedProduct(null);
+        }}
       />
 
       {showCart ? (
@@ -177,29 +212,120 @@ function App() {
           onRemove={removeFromCart}
           onContinueShopping={() => setShowCart(false)}
         />
+      ) : selectedProduct ? (
+        <ProductDetail
+          key={selectedProduct.id}
+          product={selectedProduct}
+          availableQuantity={availableQuantityToAdd}
+          onBack={() => setSelectedProduct(null)}
+          onAddToCart={addToCart}
+          onBuyNow={(product, quantity) => {
+            addToCart(product, quantity);
+            setShowCart(true);
+          }}
+        />
       ) : (
         <main>
           <Banner />
-          <CategoryList />
+          <CategoryList
+            selectedCategory={selectedCategory}
+            onCategorySelect={setSelectedCategory}
+          />
+          <section
+            className="container product-filters"
+            aria-label="Bộ lọc sản phẩm nổi bật"
+          >
+            <div className="product-filter-field product-search-field">
+              <label htmlFor="featured-product-search">
+                Tìm kiếm sản phẩm
+              </label>
+              <input
+                id="featured-product-search"
+                type="search"
+                value={searchKeyword}
+                placeholder="Nhập tên sản phẩm..."
+                onChange={(event) => setSearchKeyword(event.target.value)}
+              />
+            </div>
+            <div className="product-filter-field">
+              <label htmlFor="featured-product-price">Khoảng giá</label>
+              <select
+                id="featured-product-price"
+                value={priceRange}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (
+                    value === "all" ||
+                    value === "under-200000" ||
+                    value === "200000-500000" ||
+                    value === "over-500000"
+                  ) {
+                    setPriceRange(value);
+                  }
+                }}
+              >
+                <option value="all">Tất cả mức giá</option>
+                <option value="under-200000">Dưới 200.000 đ</option>
+                <option value="200000-500000">200.000 – 500.000 đ</option>
+                <option value="over-500000">Trên 500.000 đ</option>
+              </select>
+            </div>
+            <div className="product-filter-field">
+              <label htmlFor="featured-product-sort">Sắp xếp</label>
+              <select
+                id="featured-product-sort"
+                value={sortOrder}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (
+                    value === "default" ||
+                    value === "asc" ||
+                    value === "desc"
+                  ) {
+                    setSortOrder(value);
+                  }
+                }}
+              >
+                <option value="default">Mặc định</option>
+                <option value="asc">Giá thấp đến cao</option>
+                <option value="desc">Giá cao xuống thấp</option>
+              </select>
+            </div>
+            <button
+              className="filter-reset"
+              type="button"
+              onClick={() => {
+                setSearchKeyword("");
+                setPriceRange("all");
+                setSortOrder("default");
+              }}
+            >
+              Xóa bộ lọc
+            </button>
+          </section>
           <ProductList
             title="Sản phẩm nổi bật"
-            items={products}
+            items={featuredProducts}
             onAddToCart={addToCart}
+            onViewDetails={setSelectedProduct}
           />
           <ProductList
             title="Giá dưới 300.000 đ"
             items={cheapProducts}
             onAddToCart={addToCart}
+            onViewDetails={setSelectedProduct}
           />
           <ProductList
             title="Đồ điện tử"
             items={electronics}
             onAddToCart={addToCart}
+            onViewDetails={setSelectedProduct}
           />
           <ProductList
             title="Sản phẩm sắp hết hàng"
             items={lowStockProducts}
             onAddToCart={addToCart}
+            onViewDetails={setSelectedProduct}
           />
           <StatePracticeExample />
         </main>

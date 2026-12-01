@@ -5,6 +5,7 @@ export type SortOrder = "asc" | "desc";
 export type ProductFilter = {
   keyword?: string;
   category?: string;
+  minPrice?: number;
   maxPrice?: number;
   sort?: SortOrder;
 };
@@ -17,13 +18,15 @@ export function filterProducts(
   products: Product[],
   filter: ProductFilter = {},
 ): Product[] {
-  const { keyword = "", category, maxPrice, sort } = filter;
+  const { keyword = "", category, minPrice, maxPrice, sort } = filter;
   const kw = keyword.trim().toLowerCase();
 
   const result = products.filter((p) => {
     const matchKeyword = p.name.toLowerCase().includes(kw);
     const matchCategory = !category || p.category === category;
-    const matchPrice = maxPrice === undefined || p.price <= maxPrice;
+    const matchMinPrice = minPrice === undefined || p.price >= minPrice;
+    const matchMaxPrice = maxPrice === undefined || p.price <= maxPrice;
+    const matchPrice = matchMinPrice && matchMaxPrice;
     return matchKeyword && matchCategory && matchPrice;
   });
 

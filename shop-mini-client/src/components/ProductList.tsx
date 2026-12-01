@@ -6,12 +6,14 @@ type Props = {
   title: string;
   items: Product[];
   onAddToCart: (product: Product) => void;
+  onViewDetails: (product: Product) => void;
 };
 
 export default function ProductList({
   title,
   items,
   onAddToCart,
+  onViewDetails,
 }: Props) {
   return (
     <section className="container">
@@ -23,6 +25,7 @@ export default function ProductList({
             key={p.id}
             product={p}
             onAddToCart={onAddToCart}
+            onViewDetails={onViewDetails}
           />
         ))}
       </div>
