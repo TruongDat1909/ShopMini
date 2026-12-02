@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import Header from "./components/Header";
 import Banner from "./components/Banner";
@@ -219,6 +219,7 @@ function App() {
   const [priceRange, setPriceRange] = useState<PriceRange>("all");
   const [sortOrder, setSortOrder] = useState<SortOrder | "default">("default");
   const [inStockOnly, setInStockOnly] = useState(false);
+  const closeCart = useCallback(() => setShowCart(false), []);
 
   useEffect(() => {
     const storedItems = cartItems.map(({ product, quantity }) => ({
@@ -432,38 +433,18 @@ function App() {
           onCancelOrder={handleCancelOrder}
           onReorderOrder={handleReorderOrder}
         />
-      ) : showCart ? (
-        showCheckout ? (
-          <Checkout
-            items={cartItems}
-            onBackToCart={() => setShowCheckout(false)}
-            onOrderSaved={handleOrderSaved}
-            onContinueShopping={() => {
-              setShowCart(false);
-              setShowCheckout(false);
-              setShowOrderHistory(false);
-              setSelectedProduct(null);
-            }}
-          />
-        ) : (
-          <Cart
-            items={cartItems}
-            onUpdateQuantity={updateQuantity}
-            onRemove={removeFromCart}
-            onClear={clearCart}
-            onContinueShopping={() => {
-              setShowCart(false);
-              setShowCheckout(false);
-            }}
-            canCheckout={!checkoutError}
-            checkoutError={checkoutError}
-            onCheckout={() => {
-              if (!getCartValidationError(cartItems)) {
-                setShowCheckout(true);
-              }
-            }}
-          />
-        )
+      ) : showCheckout ? (
+        <Checkout
+          items={cartItems}
+          onBackToCart={() => setShowCheckout(false)}
+          onOrderSaved={handleOrderSaved}
+          onContinueShopping={() => {
+            setShowCart(false);
+            setShowCheckout(false);
+            setShowOrderHistory(false);
+            setSelectedProduct(null);
+          }}
+        />
       ) : selectedProduct ? (
         <ProductDetail
           key={selectedProduct.id}
@@ -604,6 +585,25 @@ function App() {
       )}
 
       <Footer />
+      <Cart
+        items={cartItems}
+        isOpen={showCart && !showCheckout}
+        onClose={closeCart}
+        onUpdateQuantity={updateQuantity}
+        onRemove={removeFromCart}
+        onClear={clearCart}
+        onContinueShopping={() => {
+          setShowCart(false);
+          setShowCheckout(false);
+        }}
+        canCheckout={!checkoutError}
+        checkoutError={checkoutError}
+        onCheckout={() => {
+          if (!getCartValidationError(cartItems)) {
+            setShowCheckout(true);
+          }
+        }}
+      />
     </>
   );
 }
