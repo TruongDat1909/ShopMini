@@ -8,6 +8,7 @@ import ProductDetail from "./components/ProductDetail";
 import ProductList from "./components/ProductList";
 import Footer from "./components/Footer";
 import Cart from "./components/Cart";
+import Checkout from "./components/Checkout";
 
 import type { CartItem } from "./components/Cart";
 import type { Product } from "./data/products";
@@ -15,6 +16,7 @@ import type { Product } from "./data/products";
 import { products } from "./data/products";
 import { filterProducts } from "./utils/product";
 import type { SortOrder } from "./utils/product";
+import { getCartValidationError } from "./utils/orders";
 
 import "./App.css";
 
@@ -180,6 +182,7 @@ function StatePracticeExample() {
 function App() {
   const [cartItems, setCartItems] = useState<CartItem[]>(loadCartItems);
   const [showCart, setShowCart] = useState(false);
+  const [showCheckout, setShowCheckout] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("Tất cả");
   const [searchKeyword, setSearchKeyword] = useState("");
@@ -252,6 +255,12 @@ function App() {
     setCartItems([]);
   };
 
+  const checkoutError = getCartValidationError(cartItems);
+
+  const handleOrderSaved = () => {
+    setCartItems([]);
+  };
+
   // Xóa sản phẩm khỏi giỏ hàng
   const removeFromCart = (id: number) => {
     setCartItems((items) =>
@@ -291,21 +300,48 @@ function App() {
     <>
       <Header
         cartCount={cartCount}
-        onCartClick={() => setShowCart(true)}
+        onCartClick={() => {
+          setShowCart(true);
+          setShowCheckout(false);
+        }}
         onHomeClick={() => {
           setShowCart(false);
+          setShowCheckout(false);
           setSelectedProduct(null);
         }}
       />
 
       {showCart ? (
-        <Cart
-          items={cartItems}
-          onUpdateQuantity={updateQuantity}
-          onRemove={removeFromCart}
-          onClear={clearCart}
-          onContinueShopping={() => setShowCart(false)}
-        />
+        showCheckout ? (
+          <Checkout
+            items={cartItems}
+            onBackToCart={() => setShowCheckout(false)}
+            onOrderSaved={handleOrderSaved}
+            onContinueShopping={() => {
+              setShowCart(false);
+              setShowCheckout(false);
+              setSelectedProduct(null);
+            }}
+          />
+        ) : (
+          <Cart
+            items={cartItems}
+            onUpdateQuantity={updateQuantity}
+            onRemove={removeFromCart}
+            onClear={clearCart}
+            onContinueShopping={() => {
+              setShowCart(false);
+              setShowCheckout(false);
+            }}
+            canCheckout={!checkoutError}
+            checkoutError={checkoutError}
+            onCheckout={() => {
+              if (!getCartValidationError(cartItems)) {
+                setShowCheckout(true);
+              }
+            }}
+          />
+        )
       ) : selectedProduct ? (
         <ProductDetail
           key={selectedProduct.id}

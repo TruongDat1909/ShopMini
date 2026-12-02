@@ -13,6 +13,9 @@ type Props = {
   onRemove: (id: number) => void;
   onClear: () => void;
   onContinueShopping: () => void;
+  canCheckout: boolean;
+  checkoutError: string | null;
+  onCheckout: () => void;
 };
 
 export default function Cart({
@@ -21,6 +24,9 @@ export default function Cart({
   onRemove,
   onClear,
   onContinueShopping,
+  canCheckout,
+  checkoutError,
+  onCheckout,
 }: Props) {
   const totalPrice = items.reduce(
     (total, item) =>
@@ -132,8 +138,18 @@ export default function Cart({
               <strong className="total-price">{formatPrice(totalPrice)}</strong>
             </div>
 
-            <button className="btn" type="button">
-              Tiến hành mua hàng
+            {checkoutError && (
+              <p className="cart-checkout-error" role="alert">
+                {checkoutError}
+              </p>
+            )}
+            <button
+              className="btn"
+              type="button"
+              disabled={!canCheckout}
+              onClick={onCheckout}
+            >
+              Tiến hành đặt hàng
             </button>
           </div>
         </>
