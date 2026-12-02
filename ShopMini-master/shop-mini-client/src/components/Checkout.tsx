@@ -18,7 +18,7 @@ import type {
 type Props = {
   items: CartItem[];
   onBackToCart: () => void;
-  onOrderSaved: () => void;
+  onOrderSaved: (order: Order) => void;
   onContinueShopping: () => void;
 };
 
@@ -210,7 +210,7 @@ export default function Checkout({
         shippingMethod,
         paymentMethod,
       );
-      onOrderSaved();
+      onOrderSaved(order);
       setSavedOrder(order);
     } catch (error) {
       setFormError(

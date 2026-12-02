@@ -2,12 +2,14 @@
 type Props = {
   cartCount: number;
   onCartClick: () => void;
+  onOrdersClick: () => void;
   onHomeClick: () => void;
 };
 
 export default function Header({
   cartCount,
   onCartClick,
+  onOrdersClick,
   onHomeClick,
 }: Props) {
   return (
@@ -51,13 +53,22 @@ export default function Header({
           </a>
         </nav>
 
-        <button
-          type="button"
-          className="cart-link"
-          onClick={onCartClick}
-        >
-          🛒 Giỏ hàng ({cartCount})
-        </button>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="orders-link"
+            onClick={onOrdersClick}
+          >
+            Đơn hàng của tôi
+          </button>
+          <button
+            type="button"
+            className="cart-link"
+            onClick={onCartClick}
+          >
+            🛒 Giỏ hàng ({cartCount})
+          </button>
+        </div>
 
       </div>
     </header>

@@ -9,14 +9,20 @@ import ProductList from "./components/ProductList";
 import Footer from "./components/Footer";
 import Cart from "./components/Cart";
 import Checkout from "./components/Checkout";
+import OrderHistory from "./components/OrderHistory";
 
 import type { CartItem } from "./components/Cart";
 import type { Product } from "./data/products";
+import type { Order } from "./utils/orders";
 
 import { products } from "./data/products";
 import { filterProducts, normalizeVietnamese } from "./utils/product";
 import type { SortOrder } from "./utils/product";
-import { getCartValidationError } from "./utils/orders";
+import {
+  cancelStoredOrder,
+  getCartValidationError,
+  getStoredOrders,
+} from "./utils/orders";
 
 import "./App.css";
 
@@ -107,6 +113,26 @@ function loadCartItems(): CartItem[] {
   }
 }
 
+type OrderHistoryState = {
+  orders: Order[];
+  error: string | null;
+};
+
+function loadOrderHistory(): OrderHistoryState {
+  try {
+    return { orders: getStoredOrders(), error: null };
+  } catch (error) {
+    console.error("Không thể đọc lịch sử đơn hàng.", error);
+    return {
+      orders: [],
+      error:
+        error instanceof Error
+          ? error.message
+          : "Không thể đọc lịch sử đơn hàng đã lưu.",
+    };
+  }
+}
+
 function StatePracticeExample() {
   // useState lưu giá trị thay đổi; setter cập nhật state và khiến React render lại.
   const [quantity, setQuantity] = useState(0);
@@ -183,6 +209,10 @@ function App() {
   const [cartItems, setCartItems] = useState<CartItem[]>(loadCartItems);
   const [showCart, setShowCart] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
+  const [showOrderHistory, setShowOrderHistory] = useState(false);
+  const [orderHistory, setOrderHistory] = useState<OrderHistoryState>(
+    loadOrderHistory,
+  );
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("Tất cả");
   const [searchKeyword, setSearchKeyword] = useState("");
@@ -262,8 +292,73 @@ function App() {
 
   const checkoutError = getCartValidationError(cartItems);
 
-  const handleOrderSaved = () => {
+  const handleOrderSaved = (order: Order) => {
     setCartItems([]);
+    setOrderHistory((current) => ({
+      orders: [order, ...current.orders],
+      error: null,
+    }));
+  };
+
+  const handleCancelOrder = (orderId: string): Order => {
+    const cancelledOrder = cancelStoredOrder(orderId);
+    setOrderHistory((current) => ({
+      ...current,
+      orders: current.orders.map((order) =>
+        order.id === cancelledOrder.id ? cancelledOrder : order,
+      ),
+    }));
+    return cancelledOrder;
+  };
+
+  const handleReorderOrder = (order: Order): string => {
+    let updatedCart = [...cartItems];
+    let addedLineCount = 0;
+    const skippedItems: string[] = [];
+
+    for (const orderItem of order.items) {
+      const product = products.find(
+        (candidate) => candidate.id === orderItem.productId,
+      );
+      if (!product) {
+        skippedItems.push(`${orderItem.name}: sản phẩm không còn trong danh mục`);
+        continue;
+      }
+
+      const existingItem = updatedCart.find(
+        (item) => item.product.id === product.id,
+      );
+      const availableQuantity = product.stock - (existingItem?.quantity ?? 0);
+      if (orderItem.quantity > availableQuantity) {
+        skippedItems.push(
+          `${product.name}: chỉ còn có thể thêm ${Math.max(availableQuantity, 0)}`,
+        );
+        continue;
+      }
+
+      if (existingItem) {
+        updatedCart = updatedCart.map((item) =>
+          item.product.id === product.id
+            ? { ...item, quantity: item.quantity + orderItem.quantity }
+            : item,
+        );
+      } else {
+        updatedCart.push({ product, quantity: orderItem.quantity });
+      }
+      addedLineCount += 1;
+    }
+
+    if (addedLineCount > 0) {
+      setCartItems(updatedCart);
+    }
+
+    const addedMessage =
+      addedLineCount > 0
+        ? `Đã thêm ${addedLineCount} mặt hàng vào giỏ.`
+        : "Không có sản phẩm nào được thêm vào giỏ.";
+    return skippedItems.length > 0
+      ? `${addedMessage} Không thể thêm: ${skippedItems.join("; ")}.`
+      : addedMessage;
   };
 
   // Xóa sản phẩm khỏi giỏ hàng
@@ -314,15 +409,30 @@ function App() {
         onCartClick={() => {
           setShowCart(true);
           setShowCheckout(false);
+          setShowOrderHistory(false);
+        }}
+        onOrdersClick={() => {
+          setShowCart(false);
+          setShowCheckout(false);
+          setShowOrderHistory(true);
+          setSelectedProduct(null);
         }}
         onHomeClick={() => {
           setShowCart(false);
           setShowCheckout(false);
+          setShowOrderHistory(false);
           setSelectedProduct(null);
         }}
       />
 
-      {showCart ? (
+      {showOrderHistory ? (
+        <OrderHistory
+          orders={orderHistory.orders}
+          storageError={orderHistory.error}
+          onCancelOrder={handleCancelOrder}
+          onReorderOrder={handleReorderOrder}
+        />
+      ) : showCart ? (
         showCheckout ? (
           <Checkout
             items={cartItems}
@@ -331,6 +441,7 @@ function App() {
             onContinueShopping={() => {
               setShowCart(false);
               setShowCheckout(false);
+              setShowOrderHistory(false);
               setSelectedProduct(null);
             }}
           />

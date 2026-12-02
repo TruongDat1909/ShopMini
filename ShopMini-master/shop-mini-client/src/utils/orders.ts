@@ -3,6 +3,15 @@ import { products } from "../data/products";
 
 export type ShippingMethod = "standard" | "express";
 export type PaymentMethod = "cod" | "bank-transfer" | "qr";
+export const ORDER_STATUSES = [
+  "Chờ xác nhận",
+  "Đã xác nhận",
+  "Đang đóng gói",
+  "Đang giao hàng",
+  "Giao hàng thành công",
+  "Đã hủy",
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export type CustomerDetails = {
   fullName: string;
@@ -17,7 +26,7 @@ export type CustomerDetails = {
 export type Order = {
   id: string;
   createdAt: string;
-  status: "Chờ xác nhận";
+  status: OrderStatus;
   paymentStatus: "Chưa xác nhận";
   customer: CustomerDetails;
   items: {
@@ -82,48 +91,119 @@ export function calculateShippingFee(
   return method === "express" ? EXPRESS_SHIPPING_FEE : STANDARD_SHIPPING_FEE;
 }
 
-function isStoredOrder(value: unknown): value is { id: string } {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return (
     typeof value === "object" &&
     value !== null &&
-    "id" in value &&
-    typeof value.id === "string"
+    !Array.isArray(value)
   );
 }
 
-function readExistingOrders(): { entries: unknown[]; ids: Set<string> } {
+function isShippingMethod(value: unknown): value is ShippingMethod {
+  return value === "standard" || value === "express";
+}
+
+function isPaymentMethod(value: unknown): value is PaymentMethod {
+  return value === "cod" || value === "bank-transfer" || value === "qr";
+}
+
+function isOrderStatus(value: unknown): value is OrderStatus {
+  return ORDER_STATUSES.some((status) => status === value);
+}
+
+function isCustomerDetails(value: unknown): value is CustomerDetails {
+  return (
+    isRecord(value) &&
+    typeof value.fullName === "string" &&
+    typeof value.phone === "string" &&
+    typeof value.email === "string" &&
+    typeof value.city === "string" &&
+    typeof value.ward === "string" &&
+    typeof value.address === "string" &&
+    typeof value.note === "string"
+  );
+}
+
+function isOrderItem(value: unknown): value is Order["items"][number] {
+  return (
+    isRecord(value) &&
+    typeof value.productId === "number" &&
+    typeof value.name === "string" &&
+    typeof value.image === "string" &&
+    typeof value.unitPrice === "number" &&
+    Number.isFinite(value.unitPrice) &&
+    typeof value.quantity === "number" &&
+    Number.isInteger(value.quantity) &&
+    value.quantity > 0 &&
+    typeof value.lineTotal === "number" &&
+    Number.isFinite(value.lineTotal)
+  );
+}
+
+function isOrder(value: unknown): value is Order {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.createdAt === "string" &&
+    Number.isFinite(Date.parse(value.createdAt)) &&
+    isOrderStatus(value.status) &&
+    value.paymentStatus === "Chưa xác nhận" &&
+    isCustomerDetails(value.customer) &&
+    Array.isArray(value.items) &&
+    value.items.length > 0 &&
+    value.items.every(isOrderItem) &&
+    typeof value.subtotal === "number" &&
+    Number.isFinite(value.subtotal) &&
+    isShippingMethod(value.shippingMethod) &&
+    typeof value.shippingFee === "number" &&
+    Number.isFinite(value.shippingFee) &&
+    isPaymentMethod(value.paymentMethod) &&
+    typeof value.total === "number" &&
+    Number.isFinite(value.total)
+  );
+}
+
+export function getStoredOrders(): Order[] {
   let storedValue: string | null;
   try {
     storedValue = window.localStorage.getItem(ORDER_STORAGE_KEY);
   } catch {
-    throw new Error("Không thể truy cập dữ liệu đơn hàng đã lưu.");
+    throw new Error("Không thể truy cập lịch sử đơn hàng đã lưu.");
   }
 
   if (storedValue === null) {
-    return { entries: [], ids: new Set<string>() };
+    return [];
   }
 
   let parsedValue: unknown;
   try {
     parsedValue = JSON.parse(storedValue);
   } catch {
-    throw new Error("Dữ liệu đơn hàng đã lưu bị lỗi, không thể tạo đơn mới.");
+    throw new Error("Dữ liệu lịch sử đơn hàng bị lỗi, không thể hiển thị.");
   }
 
   if (!Array.isArray(parsedValue)) {
-    throw new Error("Dữ liệu đơn hàng đã lưu không hợp lệ, không thể tạo đơn mới.");
+    throw new Error("Dữ liệu lịch sử đơn hàng không hợp lệ, không thể hiển thị.");
   }
 
-  const ids = new Set<string>();
+  const orders: Order[] = [];
   for (const entry of parsedValue) {
-    if (!isStoredOrder(entry)) {
-      throw new Error("Dữ liệu đơn hàng đã lưu không hợp lệ, không thể tạo đơn mới.");
+    if (!isOrder(entry)) {
+      throw new Error("Một đơn hàng đã lưu không hợp lệ, không thể hiển thị lịch sử.");
     }
 
-    ids.add(entry.id);
+    orders.push(entry);
   }
 
-  return { entries: parsedValue, ids };
+  return orders;
+}
+
+function saveOrders(orders: Order[], errorMessage: string): void {
+  try {
+    window.localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(orders));
+  } catch {
+    throw new Error(errorMessage);
+  }
 }
 
 function createUniqueOrderId(existingIds: ReadonlySet<string>): string {
@@ -169,9 +249,11 @@ export function createAndSaveOrder(
   });
   const subtotal = orderItems.reduce((sum, item) => sum + item.lineTotal, 0);
   const shippingFee = calculateShippingFee(subtotal, shippingMethod);
-  const existingOrders = readExistingOrders();
+  const existingOrders = getStoredOrders();
   const order: Order = {
-    id: createUniqueOrderId(existingOrders.ids),
+    id: createUniqueOrderId(
+      new Set(existingOrders.map((existingOrder) => existingOrder.id)),
+    ),
     createdAt: new Date().toISOString(),
     status: "Chờ xác nhận",
     paymentStatus: "Chưa xác nhận",
@@ -184,14 +266,30 @@ export function createAndSaveOrder(
     total: subtotal + shippingFee,
   };
 
-  try {
-    window.localStorage.setItem(
-      ORDER_STORAGE_KEY,
-      JSON.stringify([...existingOrders.entries, order]),
-    );
-  } catch {
-    throw new Error("Không thể lưu đơn hàng. Vui lòng kiểm tra dung lượng trình duyệt và thử lại.");
-  }
+  saveOrders(
+    [...existingOrders, order],
+    "Không thể lưu đơn hàng. Vui lòng kiểm tra dung lượng trình duyệt và thử lại.",
+  );
 
   return order;
+}
+
+export function cancelStoredOrder(orderId: string): Order {
+  const orders = getStoredOrders();
+  const order = orders.find((existingOrder) => existingOrder.id === orderId);
+  if (!order) {
+    throw new Error("Không tìm thấy đơn hàng cần hủy.");
+  }
+  if (order.status !== "Chờ xác nhận") {
+    throw new Error("Chỉ có thể hủy đơn hàng đang chờ xác nhận.");
+  }
+
+  const cancelledOrder: Order = { ...order, status: "Đã hủy" };
+  saveOrders(
+    orders.map((existingOrder) =>
+      existingOrder.id === orderId ? cancelledOrder : existingOrder,
+    ),
+    "Không thể cập nhật trạng thái đơn hàng. Vui lòng thử lại.",
+  );
+  return cancelledOrder;
 }
