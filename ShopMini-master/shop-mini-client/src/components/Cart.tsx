@@ -79,7 +79,6 @@ export default function Cart({
                     <button
                       type="button"
                       aria-label={`Giảm số lượng ${item.product.name}`}
-                      disabled={item.quantity <= 1}
                       onClick={() =>
                         onUpdateQuantity(
                           item.product.id,

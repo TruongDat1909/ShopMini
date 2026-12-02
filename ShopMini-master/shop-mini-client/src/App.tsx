@@ -188,6 +188,7 @@ function App() {
   const [searchKeyword, setSearchKeyword] = useState("");
   const [priceRange, setPriceRange] = useState<PriceRange>("all");
   const [sortOrder, setSortOrder] = useState<SortOrder | "default">("default");
+  const [inStockOnly, setInStockOnly] = useState(false);
 
   useEffect(() => {
     const storedItems = cartItems.map(({ product, quantity }) => ({
@@ -235,20 +236,24 @@ function App() {
 
   // Cập nhật số lượng sản phẩm
   const updateQuantity = (id: number, quantity: number) => {
-    if (!Number.isInteger(quantity) || quantity < 1) {
+    if (!Number.isInteger(quantity) || quantity < 0) {
       return;
     }
 
-    setCartItems((items) =>
-      items.map((item) =>
+    setCartItems((items) => {
+      if (quantity === 0) {
+        return items.filter((item) => item.product.id !== id);
+      }
+
+      return items.map((item) =>
         item.product.id === id
           ? {
               ...item,
               quantity: Math.min(quantity, item.product.stock),
             }
-          : item
-      )
-    );
+          : item,
+      );
+    });
   };
 
   const clearCart = () => {
@@ -282,12 +287,18 @@ function App() {
   const lowStockProducts = products.filter(
     (product) => 1 <= product.stock && product.stock <= 5,
   );
-  const featuredProducts = filterProducts(products, {
+  const filteredProducts = filterProducts(products, {
     keyword: searchKeyword,
     category: selectedCategory === "Tất cả" ? undefined : selectedCategory,
     ...PRICE_RANGE_FILTERS[priceRange],
     sort: sortOrder === "default" ? undefined : sortOrder,
-  });
+  }).filter((product) => !inStockOnly || product.stock > 0);
+  const hasActiveProductFilters =
+    Boolean(searchKeyword.trim()) ||
+    selectedCategory !== "Tất cả" ||
+    priceRange !== "all" ||
+    sortOrder !== "default" ||
+    inStockOnly;
   const selectedProductCartQuantity = selectedProduct
     ? cartItems.find((item) => item.product.id === selectedProduct.id)
         ?.quantity ?? 0
@@ -421,6 +432,14 @@ function App() {
                 <option value="desc">Giá cao xuống thấp</option>
               </select>
             </div>
+            <label className="product-filter-checkbox">
+              <input
+                type="checkbox"
+                checked={inStockOnly}
+                onChange={(event) => setInStockOnly(event.target.checked)}
+              />
+              <span>Chỉ hiện sản phẩm còn hàng</span>
+            </label>
             <button
               className="filter-reset"
               type="button"
@@ -428,35 +447,47 @@ function App() {
                 setSearchKeyword("");
                 setPriceRange("all");
                 setSortOrder("default");
+                setInStockOnly(false);
               }}
             >
               Xóa bộ lọc
             </button>
           </section>
-          <ProductList
-            title="Sản phẩm nổi bật"
-            items={featuredProducts}
-            onAddToCart={addToCart}
-            onViewDetails={setSelectedProduct}
-          />
-          <ProductList
-            title="Giá dưới 300.000 đ"
-            items={cheapProducts}
-            onAddToCart={addToCart}
-            onViewDetails={setSelectedProduct}
-          />
-          <ProductList
-            title="Đồ điện tử"
-            items={electronics}
-            onAddToCart={addToCart}
-            onViewDetails={setSelectedProduct}
-          />
-          <ProductList
-            title="Sản phẩm sắp hết hàng"
-            items={lowStockProducts}
-            onAddToCart={addToCart}
-            onViewDetails={setSelectedProduct}
-          />
+          {hasActiveProductFilters ? (
+            <ProductList
+              title="Kết quả sản phẩm"
+              items={filteredProducts}
+              onAddToCart={addToCart}
+              onViewDetails={setSelectedProduct}
+            />
+          ) : (
+            <>
+              <ProductList
+                title="Sản phẩm nổi bật"
+                items={filteredProducts}
+                onAddToCart={addToCart}
+                onViewDetails={setSelectedProduct}
+              />
+              <ProductList
+                title="Giá dưới 300.000 đ"
+                items={cheapProducts}
+                onAddToCart={addToCart}
+                onViewDetails={setSelectedProduct}
+              />
+              <ProductList
+                title="Đồ điện tử"
+                items={electronics}
+                onAddToCart={addToCart}
+                onViewDetails={setSelectedProduct}
+              />
+              <ProductList
+                title="Sản phẩm sắp hết hàng"
+                items={lowStockProducts}
+                onAddToCart={addToCart}
+                onViewDetails={setSelectedProduct}
+              />
+            </>
+          )}
           <StatePracticeExample />
         </main>
       )}

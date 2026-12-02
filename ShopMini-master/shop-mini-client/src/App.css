@@ -155,7 +155,7 @@ main {
 /* ---------- Tìm kiếm và lọc sản phẩm ---------- */
 .product-filters {
   display: grid;
-  grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(170px, 1fr)) auto;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(150px, 1fr)) auto;
   align-items: end;
   gap: 12px;
   margin-bottom: 20px;
@@ -183,6 +183,36 @@ main {
   background: #fff;
   color: #1f2937;
   font: inherit;
+}
+
+.product-filter-checkbox {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.product-filter-checkbox input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: #1f5fd1;
+}
+
+.product-empty-state {
+  padding: 20px;
+  border-radius: 12px;
+  background: #fff;
+  color: #6b7280;
+  text-align: center;
 }
 
 .filter-reset {

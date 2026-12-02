@@ -19,16 +19,22 @@ export default function ProductList({
     <section className="container">
       <h2 className="section-title">{title}</h2>
 
-      <div className="product-grid">
-        {items.map((p) => (
-          <ProductCard
-            key={p.id}
-            product={p}
-            onAddToCart={onAddToCart}
-            onViewDetails={onViewDetails}
-          />
-        ))}
-      </div>
+      {items.length > 0 ? (
+        <div className="product-grid">
+          {items.map((p) => (
+            <ProductCard
+              key={p.id}
+              product={p}
+              onAddToCart={onAddToCart}
+              onViewDetails={onViewDetails}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="product-empty-state" role="status">
+          Không tìm thấy sản phẩm phù hợp.
+        </p>
+      )}
     </section>
   );
 }
