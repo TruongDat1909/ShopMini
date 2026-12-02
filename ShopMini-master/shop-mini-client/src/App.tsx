@@ -14,7 +14,7 @@ import type { CartItem } from "./components/Cart";
 import type { Product } from "./data/products";
 
 import { products } from "./data/products";
-import { filterProducts } from "./utils/product";
+import { filterProducts, normalizeVietnamese } from "./utils/product";
 import type { SortOrder } from "./utils/product";
 import { getCartValidationError } from "./utils/orders";
 
@@ -111,10 +111,10 @@ function StatePracticeExample() {
   // useState lưu giá trị thay đổi; setter cập nhật state và khiến React render lại.
   const [quantity, setQuantity] = useState(0);
   const [keyword, setKeyword] = useState("");
-  const normalizedKeyword = keyword.trim().toLowerCase();
+  const normalizedKeyword = normalizeVietnamese(keyword);
   const matchingProducts = normalizedKeyword
     ? products.filter((product) =>
-        product.name.toLowerCase().includes(normalizedKeyword),
+        normalizeVietnamese(product.name).includes(normalizedKeyword),
       )
     : [];
 

@@ -10,6 +10,16 @@ export type ProductFilter = {
   sort?: SortOrder;
 };
 
+export function normalizeVietnamese(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
 export function getCategories(products: Product[]): string[] {
   return [...new Set(products.map((p) => p.category))];
 }
@@ -19,10 +29,10 @@ export function filterProducts(
   filter: ProductFilter = {},
 ): Product[] {
   const { keyword = "", category, minPrice, maxPrice, sort } = filter;
-  const kw = keyword.trim().toLowerCase();
+  const kw = normalizeVietnamese(keyword);
 
   const result = products.filter((p) => {
-    const matchKeyword = p.name.toLowerCase().includes(kw);
+    const matchKeyword = normalizeVietnamese(p.name).includes(kw);
     const matchCategory = !category || p.category === category;
     const matchMinPrice = minPrice === undefined || p.price >= minPrice;
     const matchMaxPrice = maxPrice === undefined || p.price <= maxPrice;
