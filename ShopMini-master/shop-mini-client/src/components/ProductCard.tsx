@@ -1,30 +1,29 @@
 
+import { Link } from "react-router";
 import { formatPrice } from "../utils/format";
 import type { Product } from "../data/products";
 
 type Props = {
   product: Product;
   onAddToCart: (product: Product) => void;
-  onViewDetails: (product: Product) => void;
 };
 
 export default function ProductCard({
   product,
   onAddToCart,
-  onViewDetails,
 }: Props) {
   const isOutOfStock = product.stock === 0;
+  const productPath = `/products/${product.id}`;
 
   return (
     <div className="product-card">
-      <button
+      <Link
         className="product-image-button"
-        type="button"
         aria-label={`Xem chi tiết ${product.name}`}
-        onClick={() => onViewDetails(product)}
+        to={productPath}
       >
         <img src={product.image} alt={product.name} />
-      </button>
+      </Link>
 
       <div className="product-body">
         <span className="product-category">
@@ -32,26 +31,24 @@ export default function ProductCard({
         </span>
 
         <h3>
-          <button
+          <Link
             className="product-name-button"
-            type="button"
-            onClick={() => onViewDetails(product)}
+            to={productPath}
           >
             {product.name}
-          </button>
+          </Link>
         </h3>
 
         <p className="product-price">
           {formatPrice(product.price)}
         </p>
 
-        <button
+        <Link
           className="product-detail-btn"
-          type="button"
-          onClick={() => onViewDetails(product)}
+          to={productPath}
         >
           Xem chi tiết
-        </button>
+        </Link>
 
         {isOutOfStock && (
           <span className="out-of-stock">

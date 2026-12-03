@@ -1,5 +1,6 @@
 
 import { useEffect } from "react";
+import { Link } from "react-router";
 import type { Product } from "../data/products";
 import { formatPrice } from "../utils/format";
 
@@ -136,6 +137,14 @@ export default function Cart({
             >
               Tiếp tục mua sắm
             </button>
+            <Link
+              className="cart-continue-btn cart-view-page-link"
+              to="/cart"
+              onClick={onClose}
+              tabIndex={isOpen ? 0 : -1}
+            >
+              Xem giỏ hàng
+            </Link>
           </div>
         ) : (
           <>
@@ -228,6 +237,14 @@ export default function Cart({
               >
                 Tiếp tục mua sắm
               </button>
+              <Link
+                className="cart-continue-btn cart-continue-secondary cart-view-page-link"
+                to="/cart"
+                onClick={onClose}
+                tabIndex={isOpen ? 0 : -1}
+              >
+                Xem giỏ hàng
+              </Link>
             </footer>
           </>
         )}

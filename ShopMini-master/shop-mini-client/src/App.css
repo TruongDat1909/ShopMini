@@ -81,6 +81,7 @@ img {
 }
 
 .nav a:hover,
+.nav a.active,
 .orders-link:hover,
 .cart-link:hover {
   color: #5cc8f0;
@@ -839,6 +840,12 @@ main {
   color: #1f5fd1;
 }
 
+.cart-view-page-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .cart-continue-btn:hover {
   border-color: #1f5fd1;
   background: #eff6ff;
@@ -884,6 +891,64 @@ main {
 .cart-empty .cart-continue-btn {
   max-width: 260px;
   margin-top: 8px;
+}
+
+.cart-page {
+  min-height: 55vh;
+}
+
+.cart-page-empty {
+  min-height: 320px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.cart-page-list {
+  overflow: hidden;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.cart-page-list .cart-item:first-child {
+  padding-top: 20px;
+}
+
+.cart-page-summary {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 20px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.cart-page-summary .cart-clear-btn,
+.cart-page-summary .cart-footer-total,
+.cart-page-summary .cart-footer-count,
+.cart-page-summary .cart-checkout-btn,
+.cart-page-summary .cart-checkout-error {
+  width: min(100%, 420px);
+}
+
+.cart-page-summary .cart-checkout-btn {
+  margin-top: 8px;
+}
+
+.page-message {
+  display: grid;
+  min-height: 45vh;
+  align-content: center;
+  justify-items: start;
+  gap: 16px;
+}
+
+.page-action-link {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  justify-content: center;
 }
 
 /* ---------- Thanh toán ---------- */

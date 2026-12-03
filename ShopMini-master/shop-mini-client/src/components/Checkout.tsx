@@ -226,7 +226,7 @@ export default function Checkout({
 
   if (savedOrder) {
     return (
-      <main className="container checkout-page">
+      <section className="container checkout-page">
         <section className="checkout-success" aria-live="polite">
           <div className="checkout-success-icon" aria-hidden="true">
             ✓
@@ -259,12 +259,12 @@ export default function Checkout({
             Tiếp tục mua sắm
           </button>
         </section>
-      </main>
+      </section>
     );
   }
 
   return (
-    <main className="container checkout-page">
+    <section className="container checkout-page">
       <button
         className="detail-back checkout-back"
         type="button"
@@ -484,6 +484,6 @@ export default function Checkout({
           </p>
         </aside>
       </form>
-    </main>
+    </section>
   );
 }

@@ -1,4 +1,6 @@
 
+import { Link, NavLink } from "react-router";
+
 type Props = {
   cartCount: number;
   onCartClick: () => void;
@@ -15,42 +17,31 @@ export default function Header({
   return (
     <header className="header">
       <div className="container header-inner">
-
-        <a
-          href="#"
-          className="logo"
-          onClick={(e) => {
-            e.preventDefault();
-            onHomeClick();
-          }}
-        >
+        <Link to="/" className="logo" onClick={onHomeClick}>
           Đạt<span>Store</span>
-        </a>
+        </Link>
 
         <nav className="nav">
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              onHomeClick();
-            }}
+          <NavLink
+            to="/"
+            end
+            onClick={onHomeClick}
+            className={({ isActive }) => (isActive ? "active" : undefined)}
           >
             Trang chủ
-          </a>
+          </NavLink>
 
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              onHomeClick();
-            }}
-          >
+          <Link to="/" onClick={onHomeClick}>
             Sản phẩm
-          </a>
+          </Link>
 
-          <a href="#gioi-thieu">
+          <NavLink
+            to="/about"
+            onClick={onHomeClick}
+            className={({ isActive }) => (isActive ? "active" : undefined)}
+          >
             Giới thiệu
-          </a>
+          </NavLink>
         </nav>
 
         <div className="header-actions">

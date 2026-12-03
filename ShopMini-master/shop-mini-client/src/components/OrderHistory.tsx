@@ -112,7 +112,7 @@ export default function OrderHistory({
   };
 
   return (
-    <main className="container order-history-page">
+    <section className="container order-history-page">
       <h1 className="section-title">Đơn hàng của tôi</h1>
 
       {storageError && (
@@ -323,6 +323,6 @@ export default function OrderHistory({
           })}
         </div>
       )}
-    </main>
+    </section>
   );
 }

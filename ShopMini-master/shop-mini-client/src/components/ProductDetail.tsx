@@ -26,7 +26,7 @@ export default function ProductDetail({
     canPurchase && displayedQuantity <= availableQuantity;
 
   return (
-    <main className="container product-detail">
+    <section className="container product-detail">
       <button className="detail-back" type="button" onClick={onBack}>
         ← Quay lại danh sách sản phẩm
       </button>
@@ -136,6 +136,6 @@ export default function ProductDetail({
           </div>
         </div>
       </section>
-    </main>
+    </section>
   );
 }
