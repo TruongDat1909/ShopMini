@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import ProductDetail from "../components/ProductDetail";
+import ProductList from "../components/ProductList";
 import type { Product } from "../data/products";
 import { useCart } from "../hooks/useCart";
-import { getProductById } from "../services/productService";
+import { getProducts } from "../services/productService";
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -15,6 +16,7 @@ function ProductDetailContent({ id }: { id: string | undefined }) {
   const navigate = useNavigate();
   const { items, add } = useCart();
   const [product, setProduct] = useState<Product | null>(null);
+  const [similarProducts, setSimilarProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -24,9 +26,23 @@ function ProductDetailContent({ id }: { id: string | undefined }) {
 
     async function loadProduct() {
       try {
-        const loadedProduct = await getProductById(Number(id));
+        const products = await getProducts();
+        const loadedProduct = products.find(
+          (candidate) => candidate.id === Number(id),
+        );
         if (isMounted) {
           setProduct(loadedProduct ?? null);
+          setSimilarProducts(
+            loadedProduct
+              ? products
+                  .filter(
+                    (candidate) =>
+                      candidate.category === loadedProduct.category &&
+                      candidate.id !== loadedProduct.id,
+                  )
+                  .slice(0, 3)
+              : [],
+          );
         }
       } catch (loadError) {
         if (isMounted) {
@@ -99,28 +115,33 @@ function ProductDetailContent({ id }: { id: string | undefined }) {
   };
 
   return (
-    <ProductDetail
-      product={product}
-      availableQuantity={availableQuantity}
-      quantity={quantity}
-      onQuantityChange={(nextQuantity) => {
-        if (
-          Number.isInteger(nextQuantity) &&
-          nextQuantity >= 1 &&
-          nextQuantity <= availableQuantity
-        ) {
-          setQuantity(nextQuantity);
-        }
-      }}
-      onBack={() => navigate("/")}
-      onAddToCart={(_selectedProduct, selectedQuantity) => {
-        addSelectedQuantity(selectedQuantity);
-      }}
-      onBuyNow={(_selectedProduct, selectedQuantity) => {
-        if (addSelectedQuantity(selectedQuantity)) {
-          navigate("/cart");
-        }
-      }}
-    />
+    <>
+      <ProductDetail
+        product={product}
+        availableQuantity={availableQuantity}
+        quantity={quantity}
+        onQuantityChange={(nextQuantity) => {
+          if (
+            Number.isInteger(nextQuantity) &&
+            nextQuantity >= 1 &&
+            nextQuantity <= availableQuantity
+          ) {
+            setQuantity(nextQuantity);
+          }
+        }}
+        onBack={() => navigate("/")}
+        onAddToCart={(_selectedProduct, selectedQuantity) => {
+          addSelectedQuantity(selectedQuantity);
+        }}
+        onBuyNow={(_selectedProduct, selectedQuantity) => {
+          if (addSelectedQuantity(selectedQuantity)) {
+            navigate("/cart");
+          }
+        }}
+      />
+      {similarProducts.length > 0 && (
+        <ProductList title="Sản phẩm tương tự" items={similarProducts} />
+      )}
+    </>
   );
 }
