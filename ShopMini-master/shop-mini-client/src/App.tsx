@@ -4,14 +4,15 @@ import { Route, Routes } from "react-router";
 import Layout from "./components/Layout";
 import AboutPage from "./pages/AboutPage";
 import CartPage from "./pages/CartPage";
+import CategoryPage from "./pages/CategoryPage";
 import HomePage from "./pages/HomePage";
 import NotFoundPage from "./pages/NotFoundPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
 import type { Product } from "./data/products";
-import { products } from "./data/products";
 import { useCart } from "./hooks/useCart";
 import type { Order } from "./utils/orders";
 import { addToCart as addCartItem } from "./utils/cart";
+import { getProducts } from "./services/productService";
 import {
   cancelStoredOrder,
   getCartValidationError,
@@ -86,7 +87,8 @@ function App() {
     return cancelledOrder;
   };
 
-  const handleReorderOrder = (order: Order): string => {
+  const handleReorderOrder = async (order: Order): Promise<string> => {
+    const products = await getProducts();
     let updatedCart = [...cartItems];
     const additions: { product: Product; quantity: number }[] = [];
     const skippedItems: string[] = [];
@@ -175,6 +177,7 @@ function App() {
         }
       >
         <Route index element={<HomePage />} />
+        <Route path="category/:name" element={<CategoryPage />} />
         <Route path="products/:id" element={<ProductDetailPage />} />
         <Route path="cart" element={<CartPage />} />
         <Route path="about" element={<AboutPage />} />

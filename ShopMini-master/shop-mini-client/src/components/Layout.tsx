@@ -20,7 +20,7 @@ type Props = {
   onOrderSaved: (order: Order) => void;
   onContinueShopping: () => void;
   onCancelOrder: (orderId: string) => Order;
-  onReorderOrder: (order: Order) => string;
+  onReorderOrder: (order: Order) => string | Promise<string>;
 };
 
 export default function Layout({

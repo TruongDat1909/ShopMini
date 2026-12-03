@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+
 import type { Product } from "../data/products";
 import { formatPrice } from "../utils/format";
 
@@ -22,6 +24,7 @@ export default function ProductDetail({
 }: Props) {
   const maxQuantity = Math.max(availableQuantity, 1);
   const displayedQuantity = Math.min(quantity, maxQuantity);
+  const categoryPath = `/category/${encodeURIComponent(product.category)}`;
   const canPurchase = product.stock > 0 && availableQuantity > 0;
   const canAddSelectedQuantity =
     canPurchase && displayedQuantity <= availableQuantity;
@@ -38,7 +41,9 @@ export default function ProductDetail({
         </div>
 
         <div className="product-detail-info">
-          <p className="product-category">{product.category}</p>
+          <Link className="product-category" to={categoryPath}>
+            {product.category}
+          </Link>
           <h1>{product.name}</h1>
           <p className="product-detail-price">{formatPrice(product.price)}</p>
 
@@ -49,7 +54,9 @@ export default function ProductDetail({
             </div>
             <div>
               <dt>Danh mục</dt>
-              <dd>{product.category}</dd>
+              <dd>
+                <Link to={categoryPath}>{product.category}</Link>
+              </dd>
             </div>
             <div>
               <dt>Số lượng tồn kho</dt>

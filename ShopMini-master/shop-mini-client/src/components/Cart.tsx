@@ -18,7 +18,16 @@ export default function Cart({
   onContinueShopping,
   onCheckout,
 }: Props) {
-  const { items, count, total, changeQuantity, remove, clear } = useCart();
+  const {
+    items,
+    count,
+    total,
+    isInitialized,
+    initializationError,
+    changeQuantity,
+    remove,
+    clear,
+  } = useCart();
   const checkoutError = getCartValidationError(items);
 
   useEffect(() => {
@@ -101,7 +110,28 @@ export default function Cart({
           </div>
         </header>
 
-        {items.length === 0 ? (
+        {!isInitialized ? (
+          <div className="cart-empty">
+            <div className="cart-empty-icon" aria-hidden="true">🛒</div>
+            <h3>
+              {initializationError
+                ? "Không thể khôi phục giỏ hàng"
+                : "Đang khôi phục giỏ hàng..."}
+            </h3>
+            <p role={initializationError ? "alert" : "status"}>
+              {initializationError ??
+                "Đang tải dữ liệu sản phẩm để kiểm tra giỏ hàng."}
+            </p>
+            <Link
+              className="cart-continue-btn cart-view-page-link"
+              to="/cart"
+              onClick={onClose}
+              tabIndex={isOpen ? 0 : -1}
+            >
+              Xem giỏ hàng
+            </Link>
+          </div>
+        ) : items.length === 0 ? (
           <div className="cart-empty">
             <div className="cart-empty-icon" aria-hidden="true">🛒</div>
             <h3>Giỏ hàng đang trống</h3>

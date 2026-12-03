@@ -7,7 +7,7 @@ import {
 import type { ReactNode } from "react";
 
 import type { Product } from "../data/products";
-import { products } from "../data/products";
+import { getProducts } from "../services/productService";
 import {
   addToCart,
   calcTotal,
@@ -23,6 +23,8 @@ export type CartContextValue = {
   items: CartItem[];
   count: number;
   total: number;
+  isInitialized: boolean;
+  initializationError: string | null;
   add: (product: Product, quantity?: number) => void;
   changeQuantity: (productId: number, quantity: number) => void;
   remove: (productId: number) => void;
@@ -32,61 +34,134 @@ export type CartContextValue = {
 // eslint-disable-next-line react-refresh/only-export-components -- Export the context for useCart.
 export const CartContext = createContext<CartContextValue | null>(null);
 
-function isStoredCartItem(value: unknown): value is {
+type StoredCartItem = {
   productId: number;
   quantity: number;
-} {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "productId" in value &&
-    typeof value.productId === "number" &&
-    Number.isInteger(value.productId) &&
-    "quantity" in value &&
-    typeof value.quantity === "number" &&
-    Number.isInteger(value.quantity)
-  );
+};
+
+type CartState = {
+  items: CartItem[];
+  isInitialized: boolean;
+  initializationError: string | null;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function loadCart(): CartItem[] {
-  try {
-    const storedValue = window.localStorage.getItem(CART_STORAGE_KEY);
-    if (storedValue === null) {
-      return [];
-    }
+function parseStoredCartItem(value: unknown): StoredCartItem | undefined {
+  if (!isRecord(value) || typeof value.quantity !== "number") {
+    return undefined;
+  }
 
-    const parsedValue: unknown = JSON.parse(storedValue);
-    if (!Array.isArray(parsedValue)) {
-      console.warn("Bỏ qua giỏ hàng đã lưu vì dữ liệu không phải danh sách.");
-      return [];
-    }
+  const nestedProduct = isRecord(value.product) ? value.product : undefined;
+  const productId =
+    typeof value.productId === "number"
+      ? value.productId
+      : nestedProduct?.id;
 
-    let cart: CartItem[] = [];
-    for (const entry of parsedValue) {
-      if (!isStoredCartItem(entry)) {
-        console.warn("Bỏ qua sản phẩm có dữ liệu giỏ hàng không hợp lệ.");
-        continue;
-      }
+  if (
+    typeof productId !== "number" ||
+    !Number.isInteger(productId) ||
+    !Number.isInteger(value.quantity) ||
+    value.quantity < 1
+  ) {
+    return undefined;
+  }
 
-      const product = products.find((item) => item.id === entry.productId);
-      if (!product || entry.quantity < 1 || entry.quantity > product.stock) {
-        console.warn("Bỏ qua sản phẩm giỏ hàng không hợp lệ hoặc vượt tồn kho.");
-        continue;
-      }
+  return { productId, quantity: value.quantity };
+}
 
-      const nextCart = addToCart(cart, product, entry.quantity);
-      if (nextCart === cart) {
-        console.warn("Bỏ qua số lượng trùng vượt quá tồn kho.");
-        continue;
-      }
-      cart = nextCart;
-    }
-
-    return cart;
-  } catch (error) {
-    console.error("Không thể đọc giỏ hàng đã lưu.", error);
+function restoreCart(
+  storedValue: string | null,
+  products: Product[],
+): CartItem[] {
+  if (storedValue === null) {
     return [];
   }
+
+  let parsedValue: unknown;
+  try {
+    parsedValue = JSON.parse(storedValue);
+  } catch (error) {
+    console.error("Dữ liệu giỏ hàng đã lưu không phải JSON hợp lệ.", error);
+    return [];
+  }
+
+  if (!Array.isArray(parsedValue)) {
+    console.warn("Bỏ qua giỏ hàng đã lưu vì dữ liệu không phải danh sách.");
+    return [];
+  }
+
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  let cart: CartItem[] = [];
+
+  for (const entry of parsedValue) {
+    const storedItem = parseStoredCartItem(entry);
+    if (!storedItem) {
+      console.warn("Bỏ qua sản phẩm có dữ liệu giỏ hàng không hợp lệ.");
+      continue;
+    }
+
+    const product = productsById.get(storedItem.productId);
+    if (!product) {
+      console.warn("Bỏ qua sản phẩm giỏ hàng không còn trong danh mục.");
+      continue;
+    }
+
+    const currentQuantity =
+      cart.find((item) => item.product.id === product.id)?.quantity ?? 0;
+    const quantityToRestore = Math.min(
+      storedItem.quantity,
+      product.stock - currentQuantity,
+    );
+    if (quantityToRestore < storedItem.quantity) {
+      console.warn("Giảm số lượng đã lưu theo tồn kho hiện tại.");
+    }
+    if (quantityToRestore < 1) {
+      continue;
+    }
+
+    const nextCart = addToCart(cart, product, quantityToRestore);
+    if (nextCart === cart) {
+      console.warn("Bỏ qua số lượng trùng vượt quá tồn kho.");
+      continue;
+    }
+    cart = nextCart;
+  }
+
+  return cart;
+}
+
+function mergePendingItems(
+  restoredItems: CartItem[],
+  pendingItems: CartItem[],
+  products: Product[],
+): CartItem[] {
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  return pendingItems.reduce((cart, item) => {
+    const currentProduct = productsById.get(item.product.id);
+    if (!currentProduct) {
+      console.warn("Bỏ qua sản phẩm vừa thêm vì không còn trong danh mục.");
+      return cart;
+    }
+
+    const currentQuantity =
+      cart.find((entry) => entry.product.id === currentProduct.id)?.quantity ?? 0;
+    const quantityToAdd = Math.min(
+      item.quantity,
+      currentProduct.stock - currentQuantity,
+    );
+    return quantityToAdd > 0
+      ? addToCart(cart, currentProduct, quantityToAdd)
+      : cart;
+  }, restoredItems);
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : "Không thể khôi phục giỏ hàng.";
 }
 
 type CartProviderProps = {
@@ -94,9 +169,55 @@ type CartProviderProps = {
 };
 
 export function CartProvider({ children }: CartProviderProps) {
-  const [items, setItems] = useState<CartItem[]>(loadCart);
+  const [cartState, setCartState] = useState<CartState>({
+    items: [],
+    isInitialized: false,
+    initializationError: null,
+  });
+  const { items, isInitialized, initializationError } = cartState;
 
   useEffect(() => {
+    let isMounted = true;
+
+    async function initializeCart() {
+      try {
+        const products = await getProducts();
+        const storedValue = window.localStorage.getItem(CART_STORAGE_KEY);
+        const restoredItems = restoreCart(storedValue, products);
+
+        if (isMounted) {
+          setCartState((currentState) => ({
+            items: mergePendingItems(
+              restoredItems,
+              currentState.items,
+              products,
+            ),
+            isInitialized: true,
+            initializationError: null,
+          }));
+        }
+      } catch (error) {
+        console.error("Không thể khởi tạo giỏ hàng từ dữ liệu sản phẩm.", error);
+        if (isMounted) {
+          setCartState((currentState) => ({
+            ...currentState,
+            initializationError: getErrorMessage(error),
+          }));
+        }
+      }
+    }
+
+    void initializeCart();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isInitialized) {
+      return;
+    }
+
     const storedItems = items.map(({ product, quantity }) => ({
       productId: product.id,
       quantity,
@@ -110,31 +231,42 @@ export function CartProvider({ children }: CartProviderProps) {
     } catch (error) {
       console.error("Không thể lưu giỏ hàng.", error);
     }
-  }, [items]);
+  }, [items, isInitialized]);
 
   const add = useCallback((product: Product, quantity = 1) => {
-    setItems((previousItems) => addToCart(previousItems, product, quantity));
+    setCartState((currentState) => ({
+      ...currentState,
+      items: addToCart(currentState.items, product, quantity),
+    }));
   }, []);
 
   const changeQuantity = useCallback(
     (productId: number, quantity: number) => {
-      setItems((previousItems) =>
-        updateQuantity(previousItems, productId, quantity),
-      );
+      setCartState((currentState) => ({
+        ...currentState,
+        items: updateQuantity(currentState.items, productId, quantity),
+      }));
     },
     [],
   );
 
   const remove = useCallback((productId: number) => {
-    setItems((previousItems) => removeFromCart(previousItems, productId));
+    setCartState((currentState) => ({
+      ...currentState,
+      items: removeFromCart(currentState.items, productId),
+    }));
   }, []);
 
-  const clear = useCallback(() => setItems([]), []);
+  const clear = useCallback(() => {
+    setCartState((currentState) => ({ ...currentState, items: [] }));
+  }, []);
 
   const value: CartContextValue = {
     items,
     count: countItems(items),
     total: calcTotal(items),
+    isInitialized,
+    initializationError,
     add,
     changeQuantity,
     remove,

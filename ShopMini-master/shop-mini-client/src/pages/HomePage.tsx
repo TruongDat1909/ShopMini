@@ -237,6 +237,7 @@ export default function HomePage() {
           className="filter-reset"
           type="button"
           onClick={() => {
+            setSelectedCategory("Tất cả");
             setSearchKeyword("");
             setPriceRange("all");
             setSortOrder("default");

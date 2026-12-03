@@ -1,5 +1,4 @@
 import type { Product } from "../data/products";
-import { products } from "../data/products";
 
 export type ShippingMethod = "standard" | "express";
 export type PaymentMethod = "cod" | "bank-transfer" | "qr";
@@ -61,8 +60,17 @@ export function getCartValidationError(items: readonly CartLine[]): string | nul
 
   const productIds = new Set<number>();
   for (const item of items) {
-    const product = products.find((candidate) => candidate.id === item.product.id);
-    if (!product || productIds.has(item.product.id)) {
+    const product = item.product;
+    if (
+      !Number.isInteger(product.id) ||
+      typeof product.name !== "string" ||
+      typeof product.image !== "string" ||
+      !Number.isFinite(product.price) ||
+      product.price < 0 ||
+      !Number.isInteger(product.stock) ||
+      product.stock < 0 ||
+      productIds.has(product.id)
+    ) {
       return "Giỏ hàng có sản phẩm không hợp lệ. Vui lòng kiểm tra lại giỏ hàng.";
     }
 
@@ -233,18 +241,13 @@ export function createAndSaveOrder(
   }
 
   const orderItems = items.map(({ product, quantity }) => {
-    const currentProduct = products.find((item) => item.id === product.id);
-    if (!currentProduct) {
-      throw new Error("Không tìm thấy sản phẩm trong danh mục hiện tại.");
-    }
-
     return {
-      productId: currentProduct.id,
-      name: currentProduct.name,
-      image: currentProduct.image,
-      unitPrice: currentProduct.price,
+      productId: product.id,
+      name: product.name,
+      image: product.image,
+      unitPrice: product.price,
       quantity,
-      lineTotal: currentProduct.price * quantity,
+      lineTotal: product.price * quantity,
     };
   });
   const subtotal = orderItems.reduce((sum, item) => sum + item.lineTotal, 0);

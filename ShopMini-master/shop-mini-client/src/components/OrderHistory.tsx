@@ -8,7 +8,7 @@ type Props = {
   orders: Order[];
   storageError: string | null;
   onCancelOrder: (orderId: string) => Order;
-  onReorderOrder: (order: Order) => string;
+  onReorderOrder: (order: Order) => string | Promise<string>;
 };
 
 type StatusClass =
@@ -72,6 +72,7 @@ export default function OrderHistory({
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [actionNotice, setActionNotice] = useState("");
   const [actionError, setActionError] = useState("");
+  const [isReordering, setIsReordering] = useState(false);
 
   const normalizedKeyword = searchKeyword.trim().toLowerCase();
   const visibleOrders = [...orders]
@@ -101,13 +102,20 @@ export default function OrderHistory({
     }
   };
 
-  const handleReorder = (order: Order) => {
+  const handleReorder = async (order: Order) => {
+    if (isReordering) {
+      return;
+    }
+
     setActionNotice("");
     setActionError("");
+    setIsReordering(true);
     try {
-      setActionNotice(onReorderOrder(order));
+      setActionNotice(await onReorderOrder(order));
     } catch (error) {
       setActionError(getErrorMessage(error));
+    } finally {
+      setIsReordering(false);
     }
   };
 
@@ -313,7 +321,8 @@ export default function OrderHistory({
                   <button
                     className="btn order-reorder-button"
                     type="button"
-                    onClick={() => handleReorder(order)}
+                    disabled={isReordering}
+                    onClick={() => void handleReorder(order)}
                   >
                     Mua lại sản phẩm
                   </button>

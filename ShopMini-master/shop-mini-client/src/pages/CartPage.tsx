@@ -7,8 +7,33 @@ import { useCart } from "../hooks/useCart";
 
 export default function CartPage() {
   const { startCheckout } = useShopOutletContext();
-  const { items, count, total, changeQuantity, remove, clear } = useCart();
+  const {
+    items,
+    count,
+    total,
+    isInitialized,
+    initializationError,
+    changeQuantity,
+    remove,
+    clear,
+  } = useCart();
   const checkoutError = getCartValidationError(items);
+
+  if (!isInitialized) {
+    return (
+      <section className="container cart-page">
+        <h1 className="section-title">Giỏ hàng</h1>
+        <p
+          className={initializationError ? "product-load-error" : "product-loading"}
+          role={initializationError ? "alert" : "status"}
+        >
+          {initializationError
+            ? `Không thể khôi phục giỏ hàng: ${initializationError}`
+            : "Đang khôi phục giỏ hàng..."}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="container cart-page">
