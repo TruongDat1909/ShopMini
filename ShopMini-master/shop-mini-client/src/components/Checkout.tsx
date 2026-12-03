@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 
-import type { CartItem } from "./Cart";
 import { formatPrice } from "../utils/format";
+import { useCart } from "../hooks/useCart";
 import {
   calculateShippingFee,
   createAndSaveOrder,
@@ -16,7 +16,6 @@ import type {
 } from "../utils/orders";
 
 type Props = {
-  items: CartItem[];
   onBackToCart: () => void;
   onOrderSaved: (order: Order) => void;
   onContinueShopping: () => void;
@@ -135,11 +134,11 @@ function getPaymentMethodLabel(method: PaymentMethod): string {
 }
 
 export default function Checkout({
-  items,
   onBackToCart,
   onOrderSaved,
   onContinueShopping,
 }: Props) {
+  const { items, total: subtotal } = useCart();
   const [customer, setCustomer] = useState<CustomerDetails>(INITIAL_CUSTOMER);
   const [errors, setErrors] = useState<CustomerErrors>({});
   const [formError, setFormError] = useState("");
@@ -151,10 +150,6 @@ export default function Checkout({
   const [savedOrder, setSavedOrder] = useState<Order | null>(null);
   const submissionLock = useRef(false);
 
-  const subtotal = items.reduce(
-    (total, item) => total + item.product.price * item.quantity,
-    0,
-  );
   const shippingFee = calculateShippingFee(subtotal, shippingMethod);
   const cartError = getCartValidationError(items);
 

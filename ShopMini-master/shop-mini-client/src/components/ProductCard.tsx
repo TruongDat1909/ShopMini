@@ -1,17 +1,16 @@
 
 import { Link } from "react-router";
+
 import { formatPrice } from "../utils/format";
 import type { Product } from "../data/products";
+import { useCart } from "../hooks/useCart";
 
 type Props = {
   product: Product;
-  onAddToCart: (product: Product) => void;
 };
 
-export default function ProductCard({
-  product,
-  onAddToCart,
-}: Props) {
+export default function ProductCard({ product }: Props) {
+  const { add } = useCart();
   const isOutOfStock = product.stock === 0;
   const productPath = `/products/${product.id}`;
 
@@ -59,7 +58,7 @@ export default function ProductCard({
         <button
           className="btn"
           disabled={isOutOfStock}
-          onClick={() => onAddToCart(product)}
+          onClick={() => add(product)}
         >
           {isOutOfStock ? "Đã hết hàng" : "Thêm vào giỏ"}
         </button>

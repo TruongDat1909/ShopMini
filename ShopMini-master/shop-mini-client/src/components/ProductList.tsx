@@ -5,14 +5,9 @@ import type { Product } from "../data/products";
 type Props = {
   title: string;
   items: Product[];
-  onAddToCart: (product: Product) => void;
 };
 
-export default function ProductList({
-  title,
-  items,
-  onAddToCart,
-}: Props) {
+export default function ProductList({ title, items }: Props) {
   return (
     <section className="container">
       <h2 className="section-title">{title}</h2>
@@ -23,7 +18,6 @@ export default function ProductList({
             <ProductCard
               key={p.id}
               product={p}
-              onAddToCart={onAddToCart}
             />
           ))}
         </div>

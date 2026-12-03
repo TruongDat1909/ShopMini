@@ -1,11 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Banner from "../components/Banner";
 import CategoryList from "../components/CategoryList";
 import ProductList from "../components/ProductList";
-import { products } from "../data/products";
-import { useShopOutletContext } from "../hooks/useShopOutletContext";
-import { filterProducts, normalizeVietnamese } from "../utils/product";
+import type { Product } from "../data/products";
+import { getProducts } from "../services/productService";
+import {
+  filterProducts,
+  getCategories,
+  normalizeVietnamese,
+} from "../utils/product";
 import type { SortOrder } from "../utils/product";
 
 type PriceRange = "all" | "under-200000" | "200000-500000" | "over-500000";
@@ -20,7 +24,7 @@ const PRICE_RANGE_FILTERS: Record<
   "over-500000": { minPrice: 500001 },
 };
 
-function StatePracticeExample() {
+function StatePracticeExample({ products }: { products: Product[] }) {
   const [quantity, setQuantity] = useState(0);
   const [keyword, setKeyword] = useState("");
   const normalizedKeyword = normalizeVietnamese(keyword);
@@ -87,13 +91,47 @@ function StatePracticeExample() {
 }
 
 export default function HomePage() {
-  const { addToCart } = useShopOutletContext();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Tất cả");
   const [searchKeyword, setSearchKeyword] = useState("");
   const [priceRange, setPriceRange] = useState<PriceRange>("all");
   const [sortOrder, setSortOrder] = useState<SortOrder | "default">("default");
   const [inStockOnly, setInStockOnly] = useState(false);
 
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadProducts() {
+      setLoading(true);
+      try {
+        const loadedProducts = await getProducts();
+        if (isMounted) {
+          setProducts(loadedProducts);
+        }
+      } catch (loadError) {
+        if (isMounted) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Đã xảy ra lỗi không xác định.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadProducts();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const categories = getCategories(products);
   const cheapProducts = filterProducts(products, {
     maxPrice: 300000,
     sort: "asc",
@@ -118,7 +156,18 @@ export default function HomePage() {
   return (
     <>
       <Banner />
+      {loading ? (
+        <p className="container product-loading" role="status">
+          Đang tải sản phẩm...
+        </p>
+      ) : error ? (
+        <p className="container product-load-error" role="alert">
+          Không tải được dữ liệu sản phẩm: {error}
+        </p>
+      ) : (
+        <>
       <CategoryList
+        categories={categories}
         selectedCategory={selectedCategory}
         onCategorySelect={setSelectedCategory}
       />
@@ -201,33 +250,30 @@ export default function HomePage() {
         <ProductList
           title="Kết quả sản phẩm"
           items={filteredProducts}
-          onAddToCart={addToCart}
         />
       ) : (
         <>
           <ProductList
             title="Sản phẩm nổi bật"
             items={filteredProducts}
-            onAddToCart={addToCart}
           />
           <ProductList
             title="Giá dưới 300.000 đ"
             items={cheapProducts}
-            onAddToCart={addToCart}
           />
           <ProductList
             title="Đồ điện tử"
             items={electronics}
-            onAddToCart={addToCart}
           />
           <ProductList
             title="Sản phẩm sắp hết hàng"
             items={lowStockProducts}
-            onAddToCart={addToCart}
           />
         </>
       )}
-      <StatePracticeExample />
+      <StatePracticeExample products={products} />
+        </>
+      )}
     </>
   );
 }

@@ -48,7 +48,6 @@ export default function Layout({
   return (
     <>
       <Header
-        cartCount={shop.cartCount}
         onCartClick={shop.openCart}
         onOrdersClick={onOrdersClick}
         onHomeClick={shop.goHome}
@@ -63,7 +62,6 @@ export default function Layout({
           />
         ) : showCheckout ? (
           <Checkout
-            items={shop.cartItems}
             onBackToCart={onBackToCart}
             onOrderSaved={onOrderSaved}
             onContinueShopping={handleContinueShopping}
@@ -74,15 +72,9 @@ export default function Layout({
       </main>
       <Footer />
       <Cart
-        items={shop.cartItems}
         isOpen={showCart && !showCheckout && !showOrderHistory}
         onClose={shop.closeCart}
-        onUpdateQuantity={shop.updateQuantity}
-        onRemove={shop.removeFromCart}
-        onClear={shop.clearCart}
         onContinueShopping={shop.closeCart}
-        canCheckout={!shop.checkoutError}
-        checkoutError={shop.checkoutError}
         onCheckout={shop.startCheckout}
       />
     </>

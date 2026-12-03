@@ -1,39 +1,26 @@
 
 import { useEffect } from "react";
 import { Link } from "react-router";
-import type { Product } from "../data/products";
+import { getCartValidationError } from "../utils/orders";
 import { formatPrice } from "../utils/format";
-
-export type CartItem = {
-  product: Product;
-  quantity: number;
-};
+import { useCart } from "../hooks/useCart";
 
 type Props = {
-  items: CartItem[];
   isOpen: boolean;
   onClose: () => void;
-  onUpdateQuantity: (id: number, quantity: number) => void;
-  onRemove: (id: number) => void;
-  onClear: () => void;
   onContinueShopping: () => void;
-  canCheckout: boolean;
-  checkoutError: string | null;
   onCheckout: () => void;
 };
 
 export default function Cart({
-  items,
   isOpen,
   onClose,
-  onUpdateQuantity,
-  onRemove,
-  onClear,
   onContinueShopping,
-  canCheckout,
-  checkoutError,
   onCheckout,
 }: Props) {
+  const { items, count, total, changeQuantity, remove, clear } = useCart();
+  const checkoutError = getCartValidationError(items);
+
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -67,16 +54,6 @@ export default function Cart({
     };
   }, [isOpen, onClose]);
 
-  const totalPrice = items.reduce(
-    (total, item) =>
-      total + item.product.price * item.quantity,
-    0
-  );
-  const totalQuantity = items.reduce(
-    (total, item) => total + item.quantity,
-    0
-  );
-
   return (
     <div
       className={`cart-overlay${isOpen ? " is-open" : ""}`}
@@ -99,7 +76,7 @@ export default function Cart({
           <div>
             <h2 id="cart-drawer-title">Giỏ hàng</h2>
             <span className="cart-count">
-              {totalQuantity} sản phẩm
+              {count} sản phẩm
             </span>
           </div>
           <div className="cart-drawer-header-actions">
@@ -107,7 +84,7 @@ export default function Cart({
               <button
                 className="cart-clear-btn"
                 type="button"
-                onClick={onClear}
+                onClick={clear}
               >
                 Xóa tất cả
               </button>
@@ -165,7 +142,7 @@ export default function Cart({
                             type="button"
                             aria-label={`Giảm số lượng ${item.product.name}`}
                             onClick={() =>
-                              onUpdateQuantity(
+                              changeQuantity(
                                 item.product.id,
                                 item.quantity - 1,
                               )
@@ -179,7 +156,7 @@ export default function Cart({
                             aria-label={`Tăng số lượng ${item.product.name}`}
                             disabled={item.quantity >= item.product.stock}
                             onClick={() =>
-                              onUpdateQuantity(
+                              changeQuantity(
                                 item.product.id,
                                 item.quantity + 1,
                               )
@@ -195,7 +172,7 @@ export default function Cart({
                           <button
                             className="remove-btn"
                             type="button"
-                            onClick={() => onRemove(item.product.id)}
+                            onClick={() => remove(item.product.id)}
                           >
                             Xóa
                           </button>
@@ -215,15 +192,15 @@ export default function Cart({
               )}
               <div className="cart-footer-total">
                 <span>Tổng tiền</span>
-                <strong className="total-price">{formatPrice(totalPrice)}</strong>
+                <strong className="total-price">{formatPrice(total)}</strong>
               </div>
               <p className="cart-footer-count">
-                Tạm tính cho {totalQuantity} sản phẩm
+                Tạm tính cho {count} sản phẩm
               </p>
               <button
                 className="cart-checkout-btn"
                 type="button"
-                disabled={!canCheckout}
+                disabled={Boolean(checkoutError)}
                 onClick={onCheckout}
                 tabIndex={isOpen ? 0 : -1}
               >

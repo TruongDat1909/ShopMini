@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Route, Routes } from "react-router";
 
-import type { CartItem } from "./components/Cart";
 import Layout from "./components/Layout";
 import AboutPage from "./pages/AboutPage";
 import CartPage from "./pages/CartPage";
@@ -10,88 +9,15 @@ import NotFoundPage from "./pages/NotFoundPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
 import type { Product } from "./data/products";
 import { products } from "./data/products";
+import { useCart } from "./hooks/useCart";
 import type { Order } from "./utils/orders";
+import { addToCart as addCartItem } from "./utils/cart";
 import {
   cancelStoredOrder,
   getCartValidationError,
   getStoredOrders,
 } from "./utils/orders";
 import "./App.css";
-
-const CART_STORAGE_KEY = "shopmini-cart";
-
-type StoredCartItem = {
-  productId: number;
-  quantity: number;
-};
-
-function isStoredCartItem(value: unknown): value is StoredCartItem {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "productId" in value &&
-    typeof value.productId === "number" &&
-    "quantity" in value &&
-    typeof value.quantity === "number"
-  );
-}
-
-function loadCartItems(): CartItem[] {
-  try {
-    const storedValue = window.localStorage.getItem(CART_STORAGE_KEY);
-    if (storedValue === null) {
-      return [];
-    }
-
-    const parsedValue: unknown = JSON.parse(storedValue);
-    if (!Array.isArray(parsedValue)) {
-      console.warn("Bỏ qua giỏ hàng đã lưu vì dữ liệu không phải danh sách.");
-      return [];
-    }
-
-    const itemsByProductId = new Map<number, CartItem>();
-    for (const entry of parsedValue) {
-      if (!isStoredCartItem(entry)) {
-        console.warn("Bỏ qua sản phẩm có dữ liệu giỏ hàng không hợp lệ.");
-        continue;
-      }
-
-      const product = products.find((item) => item.id === entry.productId);
-      if (
-        !product ||
-        !Number.isInteger(entry.quantity) ||
-        entry.quantity < 1 ||
-        entry.quantity > product.stock
-      ) {
-        console.warn("Bỏ qua sản phẩm giỏ hàng không hợp lệ hoặc vượt tồn kho.");
-        continue;
-      }
-
-      const existingItem = itemsByProductId.get(product.id);
-      if (existingItem) {
-        if (existingItem.quantity + entry.quantity > product.stock) {
-          console.warn("Bỏ qua số lượng trùng vượt quá tồn kho.");
-          continue;
-        }
-
-        itemsByProductId.set(product.id, {
-          product,
-          quantity: existingItem.quantity + entry.quantity,
-        });
-      } else {
-        itemsByProductId.set(product.id, {
-          product,
-          quantity: entry.quantity,
-        });
-      }
-    }
-
-    return [...itemsByProductId.values()];
-  } catch (error) {
-    console.error("Không thể đọc giỏ hàng đã lưu.", error);
-    return [];
-  }
-}
 
 type OrderHistoryState = {
   orders: Order[];
@@ -114,7 +40,7 @@ function loadOrderHistory(): OrderHistoryState {
 }
 
 function App() {
-  const [cartItems, setCartItems] = useState<CartItem[]>(loadCartItems);
+  const { items: cartItems, add, clear } = useCart();
   const [showCart, setShowCart] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
   const [showOrderHistory, setShowOrderHistory] = useState(false);
@@ -133,86 +59,16 @@ function App() {
     setShowOrderHistory(false);
   }, []);
 
-  useEffect(() => {
-    const storedItems = cartItems.map(({ product, quantity }) => ({
-      productId: product.id,
-      quantity,
-    }));
-
-    try {
-      window.localStorage.setItem(
-        CART_STORAGE_KEY,
-        JSON.stringify(storedItems),
-      );
-    } catch (error) {
-      console.error("Không thể lưu giỏ hàng.", error);
-    }
-  }, [cartItems]);
-
-  const addToCart = (product: Product, quantity = 1) => {
-    setCartItems((currentItems) => {
-      const existingItem = currentItems.find(
-        (item) => item.product.id === product.id,
-      );
-      const currentQuantity = existingItem?.quantity ?? 0;
-
-      if (
-        !Number.isInteger(quantity) ||
-        quantity < 1 ||
-        quantity > product.stock - currentQuantity
-      ) {
-        return currentItems;
-      }
-
-      if (existingItem) {
-        return currentItems.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
-            : item,
-        );
-      }
-
-      return [...currentItems, { product, quantity }];
-    });
-  };
-
-  const updateQuantity = (id: number, quantity: number) => {
-    if (!Number.isInteger(quantity) || quantity < 0) {
-      return;
-    }
-
-    setCartItems((items) => {
-      if (quantity === 0) {
-        return items.filter((item) => item.product.id !== id);
-      }
-
-      return items.map((item) =>
-        item.product.id === id
-          ? { ...item, quantity: Math.min(quantity, item.product.stock) }
-          : item,
-      );
-    });
-  };
-
-  const clearCart = () => setCartItems([]);
-  const removeFromCart = (id: number) => {
-    setCartItems((items) => items.filter((item) => item.product.id !== id));
-  };
-  const cartCount = cartItems.reduce(
-    (total, item) => total + item.quantity,
-    0,
-  );
-  const checkoutError = getCartValidationError(cartItems);
-  const startCheckout = () => {
+  const startCheckout = useCallback(() => {
     if (!getCartValidationError(cartItems)) {
       setShowCart(false);
       setShowCheckout(true);
       setShowOrderHistory(false);
     }
-  };
+  }, [cartItems]);
 
   const handleOrderSaved = (order: Order) => {
-    setCartItems([]);
+    clear();
     setOrderHistory((current) => ({
       orders: [order, ...current.orders],
       error: null,
@@ -232,7 +88,7 @@ function App() {
 
   const handleReorderOrder = (order: Order): string => {
     let updatedCart = [...cartItems];
-    let addedLineCount = 0;
+    const additions: { product: Product; quantity: number }[] = [];
     const skippedItems: string[] = [];
 
     for (const orderItem of order.items) {
@@ -248,6 +104,11 @@ function App() {
         (item) => item.product.id === product.id,
       );
       const availableQuantity = product.stock - (existingItem?.quantity ?? 0);
+      if (!Number.isInteger(orderItem.quantity) || orderItem.quantity < 1) {
+        skippedItems.push(`${product.name}: số lượng đơn hàng không hợp lệ`);
+        continue;
+      }
+
       if (orderItem.quantity > availableQuantity) {
         skippedItems.push(
           `${product.name}: chỉ còn có thể thêm ${Math.max(availableQuantity, 0)}`,
@@ -255,25 +116,27 @@ function App() {
         continue;
       }
 
-      if (existingItem) {
-        updatedCart = updatedCart.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: item.quantity + orderItem.quantity }
-            : item,
-        );
-      } else {
-        updatedCart.push({ product, quantity: orderItem.quantity });
+      const nextCart = addCartItem(
+        updatedCart,
+        product,
+        orderItem.quantity,
+      );
+      if (nextCart === updatedCart) {
+        skippedItems.push(`${product.name}: không thể thêm số lượng này`);
+        continue;
       }
-      addedLineCount += 1;
+
+      updatedCart = nextCart;
+      additions.push({ product, quantity: orderItem.quantity });
     }
 
-    if (addedLineCount > 0) {
-      setCartItems(updatedCart);
+    for (const addition of additions) {
+      add(addition.product, addition.quantity);
     }
 
     const addedMessage =
-      addedLineCount > 0
-        ? `Đã thêm ${addedLineCount} mặt hàng vào giỏ.`
+      additions.length > 0
+        ? `Đã thêm ${additions.length} mặt hàng vào giỏ.`
         : "Không có sản phẩm nào được thêm vào giỏ.";
     return skippedItems.length > 0
       ? `${addedMessage} Không thể thêm: ${skippedItems.join("; ")}.`
@@ -281,13 +144,6 @@ function App() {
   };
 
   const shop = {
-    cartItems,
-    cartCount,
-    checkoutError,
-    addToCart,
-    updateQuantity,
-    removeFromCart,
-    clearCart,
     openCart,
     closeCart,
     goHome,

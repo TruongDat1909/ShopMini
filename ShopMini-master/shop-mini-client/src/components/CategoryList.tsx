@@ -1,16 +1,15 @@
 
-import { products } from "../data/products";
-
 type Props = {
+  categories: string[];
   selectedCategory: string;
   onCategorySelect: (category: string) => void;
 };
 
 export default function CategoryList({
+  categories,
   selectedCategory,
   onCategorySelect,
 }: Props) {
-  const categories = [...new Set(products.map((p) => p.category))];
   const allCategories = ["Tất cả", ...categories];
 
   return (

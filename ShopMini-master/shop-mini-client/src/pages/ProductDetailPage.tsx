@@ -1,18 +1,73 @@
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import ProductDetail from "../components/ProductDetail";
-import { products } from "../data/products";
-import { useShopOutletContext } from "../hooks/useShopOutletContext";
+import type { Product } from "../data/products";
+import { useCart } from "../hooks/useCart";
+import { getProductById } from "../services/productService";
 
 export default function ProductDetailPage() {
   const { id } = useParams();
+  return <ProductDetailContent key={id ?? "missing"} id={id} />;
+}
+
+function ProductDetailContent({ id }: { id: string | undefined }) {
   const navigate = useNavigate();
-  const {
-    cartItems,
-    addToCart,
-    openCart,
-  } = useShopOutletContext();
-  const product = products.find((item) => item.id === Number(id));
+  const { items, add } = useCart();
+  const [product, setProduct] = useState<Product | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [quantity, setQuantity] = useState(1);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadProduct() {
+      try {
+        const loadedProduct = await getProductById(Number(id));
+        if (isMounted) {
+          setProduct(loadedProduct ?? null);
+        }
+      } catch (loadError) {
+        if (isMounted) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Đã xảy ra lỗi không xác định.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadProduct();
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <p className="container product-loading" role="status">
+        Đang tải sản phẩm...
+      </p>
+    );
+  }
+
+  if (error) {
+    return (
+      <section className="container page-message" role="alert">
+        <h1>Không tải được sản phẩm</h1>
+        <p>{error}</p>
+        <Link className="btn page-action-link" to="/">
+          Về trang chủ
+        </Link>
+      </section>
+    );
+  }
 
   if (!product) {
     return (
@@ -27,19 +82,44 @@ export default function ProductDetailPage() {
   }
 
   const cartQuantity =
-    cartItems.find((item) => item.product.id === product.id)?.quantity ?? 0;
+    items.find((item) => item.product.id === product.id)?.quantity ?? 0;
   const availableQuantity = Math.max(0, product.stock - cartQuantity);
+
+  const addSelectedQuantity = (selectedQuantity: number): boolean => {
+    if (
+      !Number.isInteger(selectedQuantity) ||
+      selectedQuantity < 1 ||
+      selectedQuantity > availableQuantity
+    ) {
+      return false;
+    }
+
+    add(product, selectedQuantity);
+    return true;
+  };
 
   return (
     <ProductDetail
-      key={product.id}
       product={product}
       availableQuantity={availableQuantity}
+      quantity={quantity}
+      onQuantityChange={(nextQuantity) => {
+        if (
+          Number.isInteger(nextQuantity) &&
+          nextQuantity >= 1 &&
+          nextQuantity <= availableQuantity
+        ) {
+          setQuantity(nextQuantity);
+        }
+      }}
       onBack={() => navigate("/")}
-      onAddToCart={addToCart}
-      onBuyNow={(selectedProduct, quantity) => {
-        addToCart(selectedProduct, quantity);
-        openCart();
+      onAddToCart={(_selectedProduct, selectedQuantity) => {
+        addSelectedQuantity(selectedQuantity);
+      }}
+      onBuyNow={(_selectedProduct, selectedQuantity) => {
+        if (addSelectedQuantity(selectedQuantity)) {
+          navigate("/cart");
+        }
       }}
     />
   );

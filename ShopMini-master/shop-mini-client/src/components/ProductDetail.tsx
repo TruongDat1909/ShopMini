@@ -1,11 +1,11 @@
-import { useState } from "react";
-
 import type { Product } from "../data/products";
 import { formatPrice } from "../utils/format";
 
 type Props = {
   product: Product;
   availableQuantity: number;
+  quantity: number;
+  onQuantityChange: (quantity: number) => void;
   onBack: () => void;
   onAddToCart: (product: Product, quantity: number) => void;
   onBuyNow: (product: Product, quantity: number) => void;
@@ -14,11 +14,12 @@ type Props = {
 export default function ProductDetail({
   product,
   availableQuantity,
+  quantity,
+  onQuantityChange,
   onBack,
   onAddToCart,
   onBuyNow,
 }: Props) {
-  const [quantity, setQuantity] = useState(1);
   const maxQuantity = Math.max(availableQuantity, 1);
   const displayedQuantity = Math.min(quantity, maxQuantity);
   const canPurchase = product.stock > 0 && availableQuantity > 0;
@@ -70,7 +71,7 @@ export default function ProductDetail({
 
           <div className="product-description">
             <h2>Mô tả sản phẩm</h2>
-            <p>Chưa có mô tả cho sản phẩm này.</p>
+            <p>{product.description || "Chưa có mô tả cho sản phẩm này."}</p>
           </div>
 
           <div className="detail-quantity">
@@ -80,28 +81,29 @@ export default function ProductDetail({
                 type="button"
                 aria-label="Giảm số lượng"
                 disabled={!canPurchase || displayedQuantity <= 1}
-                onClick={() =>
-                  setQuantity((currentQuantity) =>
-                    Math.max(
-                      1,
-                      Math.min(currentQuantity, maxQuantity) - 1,
-                    ),
-                  )
-                }
+                onClick={() => onQuantityChange(displayedQuantity - 1)}
               >
                 −
               </button>
-              <span aria-live="polite">{displayedQuantity}</span>
+              <input
+                type="number"
+                min={1}
+                max={availableQuantity}
+                step={1}
+                value={displayedQuantity}
+                aria-label="Số lượng sản phẩm"
+                disabled={!canPurchase}
+                onChange={(event) =>
+                  onQuantityChange(event.currentTarget.valueAsNumber)
+                }
+              />
               <button
                 type="button"
                 aria-label="Tăng số lượng"
                 disabled={!canPurchase || displayedQuantity >= maxQuantity}
                 onClick={() =>
-                  setQuantity((currentQuantity) =>
-                    Math.min(
-                      maxQuantity,
-                      Math.min(currentQuantity, maxQuantity) + 1,
-                    ),
+                  onQuantityChange(
+                    Math.min(maxQuantity, displayedQuantity + 1),
                   )
                 }
               >

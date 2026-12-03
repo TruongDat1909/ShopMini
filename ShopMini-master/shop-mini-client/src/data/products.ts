@@ -13,6 +13,7 @@ export type Product = {
   image: string;
   category: string;
   stock: number;
+  description?: string;
 };
 
 export const products: Product[] = [
@@ -23,6 +24,7 @@ export const products: Product[] = [
     image: aoThunImage,
     category: "Thời trang",
     stock: 12,
+    description: "Áo thun cotton 100%, form regular, thấm hút mồ hôi tốt.",
   },
   {
     id: 2,
@@ -31,6 +33,7 @@ export const products: Product[] = [
     image: quanJeanImage,
     category: "Thời trang",
     stock: 5,
+    description: "Quần jean co giãn nhẹ, ống đứng ôm vừa.",
   },
   {
     id: 3,
@@ -39,6 +42,7 @@ export const products: Product[] = [
     image: taiNgheImage,
     category: "Điện tử",
     stock: 0,
+    description: "Tai nghe không dây, pin 20 giờ, kết nối Bluetooth 5.3.",
   },
   {
     id: 4,
@@ -47,6 +51,7 @@ export const products: Product[] = [
     image: binhNuocImage,
     category: "Gia dụng",
     stock: 20,
+    description: "Bình inox 2 lớp, giữ nóng 12 giờ, giữ lạnh 24 giờ.",
   },
   {
     id: 5,
@@ -55,6 +60,7 @@ export const products: Product[] = [
     image: baloImage,
     category: "Phụ kiện",
     stock: 8,
+    description: "Balo chống sốc cho laptop đến 15,6 inch, nhiều ngăn.",
   },
   {
     id: 6,
@@ -63,5 +69,6 @@ export const products: Product[] = [
     image: chuotImage,
     category: "Điện tử",
     stock: 15,
+    description: "Chuột không dây 2.4 GHz, pin AA dùng khoảng 12 tháng.",
   },
 ];

@@ -1,19 +1,21 @@
 
 import { Link, NavLink } from "react-router";
 
+import { useCart } from "../hooks/useCart";
+
 type Props = {
-  cartCount: number;
   onCartClick: () => void;
   onOrdersClick: () => void;
   onHomeClick: () => void;
 };
 
 export default function Header({
-  cartCount,
   onCartClick,
   onOrdersClick,
   onHomeClick,
 }: Props) {
+  const { count } = useCart();
+
   return (
     <header className="header">
       <div className="container header-inner">
@@ -57,7 +59,7 @@ export default function Header({
             className="cart-link"
             onClick={onCartClick}
           >
-            🛒 Giỏ hàng ({cartCount})
+            🛒 Giỏ hàng ({count})
           </button>
         </div>
 
